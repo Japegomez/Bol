@@ -6,7 +6,9 @@
 /// contact an arbitrary host (IP leak, tracking), so it is never fetched.
 library;
 
-final RegExp _googleAvatarHost = RegExp(r'^[a-z0-9-]+\.googleusercontent\.com$');
+final RegExp _googleAvatarHost = RegExp(
+  r'^[a-z0-9-]+\.googleusercontent\.com$',
+);
 
 /// True when [value] looks like an absolute URL (any scheme) rather than a
 /// storage object path.
