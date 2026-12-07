@@ -62,7 +62,12 @@ class HouseholdNotifier extends AsyncNotifier<Household?> {
     final household = state.valueOrNull;
     if (household == null) return;
 
-    await _repository.kickMember(householdId: household.id, userId: userId);
+    final newCode = await _repository.kickMember(
+      householdId: household.id,
+      userId: userId,
+    );
+    // The server rotated the invite code as part of the removal.
+    state = AsyncData(household.copyWith(inviteCode: newCode));
   }
 
   Future<void> leave() async {

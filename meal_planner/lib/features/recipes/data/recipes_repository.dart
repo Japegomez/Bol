@@ -15,6 +15,7 @@ import 'package:meal_planner/core/supabase/models/recipe_step.dart';
 import 'package:meal_planner/core/supabase/supabase_client.dart';
 import 'package:meal_planner/core/sync/pending_operation_types.dart';
 import 'package:meal_planner/core/sync/recipe_form_data_codec.dart';
+import 'package:meal_planner/core/utils/safe_image_url.dart';
 import 'package:meal_planner/features/recipes/data/recipe_assistant_repository.dart';
 import 'package:meal_planner/features/recipes/domain/recipe_detail.dart';
 import 'package:meal_planner/features/recipes/domain/recipe_form_data.dart';
@@ -191,7 +192,7 @@ class RecipesRepository {
 
   Future<String?> resolvePhotoUrl(String? photoPath) async {
     if (photoPath == null || photoPath.isEmpty) return null;
-    if (photoPath.startsWith('http')) return photoPath;
+    if (looksLikeAbsoluteUrl(photoPath)) return null;
     if (!await NetworkStatus.isOnline) return null;
 
     try {

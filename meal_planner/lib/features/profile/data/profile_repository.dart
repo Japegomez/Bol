@@ -2,6 +2,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:meal_planner/core/locale/localized_data.dart';
 import 'package:meal_planner/core/supabase/models/profile.dart';
 import 'package:meal_planner/core/supabase/supabase_client.dart';
+import 'package:meal_planner/core/utils/safe_image_url.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProfileRepository {
@@ -120,7 +121,9 @@ class ProfileRepository {
 
   Future<String?> _resolveAvatarUrl(String? storedValue) async {
     if (storedValue == null || storedValue.isEmpty) return null;
-    if (storedValue.startsWith('http')) return storedValue;
+    if (looksLikeAbsoluteUrl(storedValue)) {
+      return allowedExternalAvatarUrl(storedValue);
+    }
 
     return supabase.storage
         .from(_avatarBucket)

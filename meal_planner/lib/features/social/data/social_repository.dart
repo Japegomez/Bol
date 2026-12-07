@@ -8,6 +8,7 @@ import 'package:meal_planner/core/supabase/models/profile.dart';
 import 'package:meal_planner/core/supabase/models/recipe.dart';
 import 'package:meal_planner/core/supabase/models/recipe_step.dart';
 import 'package:meal_planner/core/supabase/supabase_client.dart';
+import 'package:meal_planner/core/utils/safe_image_url.dart';
 import 'package:meal_planner/features/social/domain/public_recipe_detail.dart';
 import 'package:meal_planner/features/social/domain/public_recipe_summary.dart';
 
@@ -365,7 +366,7 @@ class SocialRepository {
 
   Future<String?> resolvePhotoUrl(String? photoPath) async {
     if (photoPath == null || photoPath.isEmpty) return null;
-    if (photoPath.startsWith('http')) return photoPath;
+    if (looksLikeAbsoluteUrl(photoPath)) return null;
 
     return supabase.storage
         .from(_photoBucket)
@@ -374,7 +375,9 @@ class SocialRepository {
 
   Future<String?> resolveAvatarUrl(String? avatarPath) async {
     if (avatarPath == null || avatarPath.isEmpty) return null;
-    if (avatarPath.startsWith('http')) return avatarPath;
+    if (looksLikeAbsoluteUrl(avatarPath)) {
+      return allowedExternalAvatarUrl(avatarPath);
+    }
 
     return supabase.storage
         .from(_avatarBucket)

@@ -81,15 +81,18 @@ class HouseholdRepository {
     );
   }
 
-  Future<void> kickMember({
+  /// Removes [userId] and rotates the invite code in one server-side step, so
+  /// the removed member cannot rejoin with the code they already saw.
+  /// Returns the new invite code.
+  Future<String> kickMember({
     required String householdId,
     required String userId,
   }) async {
-    await supabase
-        .from(HouseholdMember.table_name)
-        .delete()
-        .eq(HouseholdMember.c_householdId, householdId)
-        .eq(HouseholdMember.c_userId, userId);
+    final newCode = await supabase.rpc<String>(
+      'kick_household_member',
+      params: {'p_household_id': householdId, 'p_user_id': userId},
+    );
+    return newCode;
   }
 
   Future<void> leaveHousehold({required String householdId}) async {
