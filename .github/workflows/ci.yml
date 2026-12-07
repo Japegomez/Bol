@@ -22,6 +22,10 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Pinned: Flutter 3.50 deprecates package:flutter/material.dart across
+          # the codebase, which fails `analyze --fatal-infos`. Bump together with
+          # the material_ui migration.
+          flutter-version: 3.44.4
           cache: true
 
       - name: Install dependencies

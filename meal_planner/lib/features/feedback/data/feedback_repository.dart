@@ -4,6 +4,7 @@ import 'package:meal_planner/features/feedback/domain/user_feedback.dart';
 class FeedbackRepository {
   static const _table = 'user_feedback';
   static const minMessageLength = 10;
+  static const _adminListLimit = 200;
 
   Future<void> submit({
     required String userId,
@@ -40,7 +41,9 @@ class FeedbackRepository {
       query = query.eq('status', status.dbValue);
     }
 
-    final data = await query.order('created_at', ascending: false);
+    final data = await query
+        .order('created_at', ascending: false)
+        .limit(_adminListLimit);
     return (data as List<dynamic>)
         .map(
           (row) => UserFeedback.fromJson(Map<String, dynamic>.from(row as Map)),

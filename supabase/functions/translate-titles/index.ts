@@ -1,10 +1,13 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { enforceAiQuota } from "../_shared/ai_quota.ts";
 
 const TRANSLATE_URL = "https://translation.googleapis.com/language/translate/v2";
 
 const SUPPORTED_LANGS = ["en", "es", "ca", "eu", "gl", "pt", "it"];
 const MAX_RECIPE_IDS = 100;
+// Cap on characters sent to the paid Translation API per request.
+const MAX_TRANSLATE_CHARS = 10_000;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -102,6 +105,16 @@ Deno.serve(async (req) => {
     );
     const adminClient = createClient(supabaseUrl, serviceKey);
 
+    // Verify the JWT (a bare Authorization header is not authentication).
+    const { data: userData, error: userError } = await userClient.auth.getUser();
+    if (userError || !userData?.user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const userId = userData.user.id;
+
     // Only titles the caller is allowed to see (RLS enforced via userClient).
     const { data: recipeRows, error: recipeError } = await userClient
       .from("recipes")
@@ -142,6 +155,17 @@ Deno.serve(async (req) => {
     for (const [id, title] of cached) result[id] = title;
 
     if (missing.length > 0) {
+      const totalChars = missing.reduce((n, r) => n + (r.title?.length ?? 0), 0);
+      if (totalChars > MAX_TRANSLATE_CHARS) {
+        return new Response(JSON.stringify({ error: "Payload too large" }), {
+          status: 413,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      // Only calls that reach the paid API consume quota; cache hits are free.
+      const quotaResult = await enforceAiQuota(adminClient, userId, corsHeaders, req);
+      if (!quotaResult.ok) return quotaResult.response;
+
       const translated = await translateTexts(
         apiKey,
         missing.map((r) => r.title),

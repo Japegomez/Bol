@@ -288,6 +288,11 @@ class AuthRepository {
       }
       throw mapped;
     }
+    // Revoke every other session so a stolen refresh token stops working
+    // after a password change. Best-effort: the change itself succeeded.
+    try {
+      await supabase.auth.signOut(scope: SignOutScope.others);
+    } catch (_) {}
   }
 
   Future<void> _deleteUserAvatar(String userId) async {
