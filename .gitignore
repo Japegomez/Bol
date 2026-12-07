@@ -25,3 +25,6 @@ supabase/.temp/
 fb_test.html
 v4.html
 img_test.jpg
+
+# Local agent instructions
+AGENTS.md
