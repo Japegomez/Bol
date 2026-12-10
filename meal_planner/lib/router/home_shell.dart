@@ -10,6 +10,8 @@ import 'package:meal_planner/features/cooking/presentation/cooking_session_provi
 import 'package:meal_planner/features/cooking/presentation/widgets/cooking_banner.dart';
 import 'package:meal_planner/features/onboarding/presentation/onboarding_overlay.dart';
 import 'package:meal_planner/features/onboarding/presentation/onboarding_provider.dart';
+import 'package:meal_planner/features/profile/presentation/cooking_preferences_onboarding_provider.dart';
+import 'package:meal_planner/features/profile/presentation/cooking_preferences_quiz.dart';
 import 'package:meal_planner/features/shopping/presentation/shopping_provider.dart';
 
 class HomeShell extends ConsumerWidget {
@@ -57,7 +59,11 @@ class HomeShell extends ConsumerWidget {
     );
 
     final onboardingPending = ref.watch(onboardingCompletedProvider) == false;
+    final preferencesPending =
+        !onboardingPending &&
+        ref.watch(cookingPreferencesOnboardingCompletedProvider) == false;
     final cookingSession = ref.watch(cookingSessionProvider);
+    final blockNav = preferencesPending || onboardingPending;
 
     Color? navIconColor(int index) {
       if (index == 0 && isOffline) return navDisabledColor;
@@ -67,7 +73,7 @@ class HomeShell extends ConsumerWidget {
     final navigationBar = NavigationBar(
       selectedIndex: navigationShell.currentIndex,
       onDestinationSelected: (index) =>
-          _onTap(index, ref, context, onboardingActive: onboardingPending),
+          _onTap(index, ref, context, onboardingActive: blockNav),
       destinations: [
         NavigationDestination(
           icon: Icon(Icons.explore_outlined, color: navIconColor(0)),
@@ -103,7 +109,7 @@ class HomeShell extends ConsumerWidget {
           Scaffold(
             body: navigationShell,
             bottomNavigationBar: IgnorePointer(
-              ignoring: onboardingPending,
+              ignoring: blockNav,
               child: cookingSession != null && !cookingSession.isExpanded
                   ? Column(
                       mainAxisSize: MainAxisSize.min,
@@ -115,12 +121,11 @@ class HomeShell extends ConsumerWidget {
                   : navigationBar,
             ),
           ),
-          if (cookingSession != null &&
-              cookingSession.isExpanded &&
-              !onboardingPending)
+          if (cookingSession != null && cookingSession.isExpanded && !blockNav)
             CookingScreen(session: cookingSession),
           if (onboardingPending)
             OnboardingOverlay(navigationShell: navigationShell),
+          if (preferencesPending) const CookingPreferencesQuiz(),
         ],
       ),
     );

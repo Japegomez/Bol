@@ -1,6 +1,7 @@
 import 'package:meal_planner/core/locale/localized_data.dart';
 import 'package:meal_planner/features/recipes/domain/recipe_form_data.dart';
 import 'package:meal_planner/features/recipes/domain/unit_mappings.dart';
+import 'package:meal_planner/features/regions/domain/spain_regions.dart';
 
 /// Serialize/deserialize [RecipeFormData] for the pending-operations queue.
 abstract final class RecipeFormDataCodec {
@@ -19,6 +20,9 @@ abstract final class RecipeFormDataCodec {
       'removePhoto': form.removePhoto,
       'isPublic': form.isPublic,
       'forkedFromId': form.forkedFromId,
+      'originCommunity': form.origin?.communityCode,
+      'originProvince': form.origin?.provinceCode,
+      'originLocality': form.origin?.locality,
       'ingredients': form.ingredients
           .map(
             (i) => {
@@ -105,6 +109,11 @@ abstract final class RecipeFormDataCodec {
       removePhoto: json['removePhoto'] as bool? ?? false,
       isPublic: json['isPublic'] as bool? ?? false,
       forkedFromId: json['forkedFromId'] as String?,
+      origin: RecipeOrigin.fromCodes(
+        json['originCommunity'] as String?,
+        json['originProvince'] as String?,
+        locality: json['originLocality'] as String?,
+      ),
       ingredients: ingredientsJson.map((raw) {
         if (raw is! Map) {
           throw const FormatException('Each ingredient must be a map');

@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:image_picker/image_picker.dart';
 import 'package:meal_planner/core/locale/localized_data.dart';
 import 'package:meal_planner/core/supabase/models/profile.dart';
 import 'package:meal_planner/core/supabase/supabase_client.dart';
 import 'package:meal_planner/core/utils/safe_image_url.dart';
+import 'package:meal_planner/features/profile/domain/cooking_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProfileRepository {
@@ -26,6 +29,7 @@ class ProfileRepository {
     // the SECURITY DEFINER auth_is_admin() RPC instead.
     var isAdmin = profile.isAdmin;
     var allergens = profile.allergens;
+    var cookingPreferences = const CookingPreferences();
     if (userId == supabase.auth.currentUser?.id) {
       try {
         final result = await supabase.rpc<dynamic>('auth_is_admin');
@@ -42,6 +46,18 @@ class ProfileRepository {
           .where((e) => e.isNotEmpty)
           .toList();
       allergens = normalizeAllergenKeys(allergens);
+
+      try {
+        final prefsRaw = await supabase.rpc<dynamic>(
+          'get_own_cooking_preferences',
+        );
+        final prefsJson = _asStringKeyMap(prefsRaw);
+        if (prefsJson != null) {
+          cookingPreferences = CookingPreferences.fromJson(prefsJson);
+        }
+      } catch (_) {
+        // Older backends without 053: keep defaults.
+      }
     } else {
       allergens = const [];
     }
@@ -50,6 +66,7 @@ class ProfileRepository {
       avatarUrl: avatarUrl,
       isAdmin: isAdmin,
       allergens: allergens,
+      cookingPreferences: cookingPreferences,
     );
   }
 
@@ -80,6 +97,21 @@ class ProfileRepository {
     await supabase
         .from(Profile.table_name)
         .update({Profile.c_allergens: allergens})
+        .eq(Profile.c_id, userId);
+  }
+
+  Future<void> updateCookingPreferences({
+    required String userId,
+    required CookingPreferences preferences,
+    bool markOnboardingComplete = false,
+  }) async {
+    await supabase
+        .from(Profile.table_name)
+        .update(
+          preferences.toDbUpdate(
+            markOnboardingComplete: markOnboardingComplete,
+          ),
+        )
         .eq(Profile.c_id, userId);
   }
 
@@ -118,6 +150,23 @@ class ProfileRepository {
 
   Future<String?> resolveAvatarUrl(String? storedValue) =>
       _resolveAvatarUrl(storedValue);
+
+  Map<String, dynamic>? _asStringKeyMap(dynamic raw) {
+    if (raw is Map) {
+      return Map<String, dynamic>.from(raw);
+    }
+    if (raw is String && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          return Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
+  }
 
   Future<String?> _resolveAvatarUrl(String? storedValue) async {
     if (storedValue == null || storedValue.isEmpty) return null;

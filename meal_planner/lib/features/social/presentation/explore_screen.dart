@@ -8,6 +8,7 @@ import 'package:meal_planner/features/onboarding/presentation/onboarding_targets
 import 'package:meal_planner/features/recipes/data/recipe_translation_repository.dart';
 import 'package:meal_planner/features/recipes/presentation/list_title_translation_provider.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_tag_filter_bar.dart';
+import 'package:meal_planner/features/regions/domain/region_selection.dart';
 import 'package:meal_planner/features/social/presentation/social_provider.dart';
 import 'package:meal_planner/features/social/presentation/widgets/public_recipe_card.dart';
 import 'package:meal_planner/features/social/presentation/widgets/social_sort_label.dart';
@@ -47,6 +48,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     }
   }
 
+  Future<void> _reload() {
+    ref.invalidate(publicRecipeOriginCountsProvider);
+    return ref.read(exploreRecipesProvider.notifier).reload();
+  }
+
   void _onSearchChanged(String value) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () {
@@ -62,6 +68,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final filter = ref.watch(exploreFilterProvider);
     final l10n = context.l10n;
     final sortLabel = filter.sort == 'top' ? l10n.topRated : l10n.mostRecent;
+    final regionLabel = filter.regions.isEmpty
+        ? null
+        : filter.regions.displayLabel;
 
     return Scaffold(
       appBar: AppBar(
@@ -109,6 +118,57 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               );
             },
           ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: regionLabel != null
+                  ? InputChip(
+                      avatar: const Icon(
+                        Icons.place,
+                        size: 18,
+                        color: Colors.white,
+                      ),
+                      label: Text(
+                        regionLabel,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      onPressed: () => context.push('/home/explore/regions'),
+                      onDeleted: () {
+                        ref.read(exploreFilterProvider.notifier).state = filter
+                            .copyWith(clearRegions: true);
+                        ref
+                                .read(exploreRegionSelectionProvider.notifier)
+                                .state =
+                            const RegionSelection();
+                      },
+                      backgroundColor: const Color(0xFF1B5E20),
+                      deleteIconColor: Colors.white,
+                      side: BorderSide.none,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 2,
+                      ),
+                    )
+                  : FilledButton.icon(
+                      onPressed: () => context.push('/home/explore/regions'),
+                      icon: const Icon(Icons.map_outlined, size: 18),
+                      label: Text(l10n.exploreRegionsFilterChip),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF1B5E20),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+            ),
+          ),
           SocialSortLabel<String>(
             label: sortLabel,
             value: filter.sort,
@@ -151,17 +211,19 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     }
 
     if (state.recipes.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      return RefreshIndicator(
+        onRefresh: _reload,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
           children: [
+            const SizedBox(height: 48),
             Icon(
               Icons.explore_outlined,
               size: 64,
               color: Theme.of(context).colorScheme.outline,
             ),
             const SizedBox(height: 16),
-            Text(context.l10n.noPublicRecipesYet),
+            Text(context.l10n.noPublicRecipesYet, textAlign: TextAlign.center),
             const SizedBox(height: 8),
             Text(
               context.l10n.publishToExploreHint,
@@ -187,7 +249,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         const <String, String>{};
 
     return RefreshIndicator(
-      onRefresh: () => ref.read(exploreRecipesProvider.notifier).reload(),
+      onRefresh: _reload,
       child: PublicRecipeListPhotoGate(
         recipes: state.recipes,
         child: ListView.builder(

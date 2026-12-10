@@ -13,12 +13,22 @@ NutritionFormData nutritionFromAssistantJson(Map<String, dynamic> json) {
 }
 
 RecipeFormData recipeFromAssistantJson(Map<String, dynamic> json) {
-  final ingredients = _mapIngredients(json['ingredients']);
-  final steps = _mapSteps(json['steps']);
+  final steps = stepsFromAssistantJson(json['steps']);
   final tags = tagsFromAssistantJson(json['tags']);
+  final title = (json['title'] as String? ?? '').trim();
+  final tips = (json['tips'] as String? ?? '').trim();
+  final usesFryingOil = recipeUsesFryingOil(
+    title: title,
+    tips: tips,
+    steps: steps.map((step) => step.description),
+  );
+  final ingredients = ingredientsFromAssistantJson(
+    json['ingredients'],
+    usesFryingOil: usesFryingOil,
+  );
 
   return RecipeFormData(
-    title: (json['title'] as String? ?? '').trim(),
+    title: title,
     servings: _parseServings(json['servings']),
     prepTime: _parseOptionalInt(json['prepTime']),
     cookTime: _parseOptionalInt(json['cookTime']),
@@ -28,7 +38,7 @@ RecipeFormData recipeFromAssistantJson(Map<String, dynamic> json) {
     nutrition: nutritionFromAssistantJson(
       Map<String, dynamic>.from(json['nutrition'] as Map? ?? const {}),
     ),
-    tips: (json['tips'] as String? ?? '').trim(),
+    tips: tips,
   );
 }
 
@@ -38,13 +48,22 @@ String detectedLangFromAssistantJson(Map<String, dynamic> json) {
   return lang.split('-').first;
 }
 
-List<IngredientFormItem> _mapIngredients(dynamic raw) {
+List<IngredientFormItem> ingredientsFromAssistantJson(
+  dynamic raw, {
+  bool usesFryingOil = false,
+}) {
   if (raw is! List) return [];
 
   return raw
-      .whereType<Map<String, dynamic>>()
-      .map((map) {
-        final name = _formatIngredientName(map['name'] as String? ?? '');
+      .whereType<Map<Object?, Object?>>()
+      .map((entry) {
+        final map = Map<String, dynamic>.from(entry);
+        final name = _formatIngredientName(
+          normalizeAssistantOilName(
+            map['name'] as String? ?? '',
+            usesFryingOil: usesFryingOil,
+          ),
+        );
         if (name.isEmpty || _isCookingWaterIngredient(name)) return null;
 
         final isToTaste = map['isToTaste'] == true;
@@ -74,6 +93,104 @@ String _formatIngredientName(String raw) {
   return trimmed[0].toUpperCase() + trimmed.substring(1);
 }
 
+/// True when the recipe likely deep-fries or fries in abundant oil.
+bool recipeUsesFryingOil({
+  required String title,
+  required String tips,
+  required Iterable<String> steps,
+}) {
+  // Ignore stir-fry / salteados so they keep EVOO by default.
+  final haystack = '$title\n$tips\n${steps.join('\n')}'
+      .toLowerCase()
+      .replaceAll(RegExp(r'stir[-\s]?fry(?:ing)?'), '')
+      .replaceAll(RegExp(r'saltear|salteado|wok'), '');
+  final fryingPatterns = <RegExp>[
+    RegExp(r'\b(deep[-\s]?fry|deep[-\s]?frying|french\s+fries)\b'),
+    RegExp(r'\bfry(?:ing)?\b'),
+    RegExp(r'\bfried\b'),
+    RegExp(r'\bfre[ií]r\b'),
+    RegExp(r'\bfre[ií]d[oa]s?\b'),
+    RegExp(r'\bfritura\b'),
+    RegExp(r'\bfreidora\b'),
+    RegExp(r'\ben\s+aceite\s+(bien\s+)?caliente\b'),
+    RegExp(r'\baceite\s+abundante\b'),
+    RegExp(r'\bfrire\b'),
+    RegExp(r'\bfitto\b'),
+    RegExp(r'\bfritare\b'),
+  ];
+  return fryingPatterns.any((pattern) => pattern.hasMatch(haystack));
+}
+
+/// Rewrites generic oil names to EVOO by default, or sunflower oil for frying.
+String normalizeAssistantOilName(String raw, {required bool usesFryingOil}) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return trimmed;
+
+  final normalized = _foldOilName(trimmed);
+  final isGenericOil =
+      normalized == 'aceite' ||
+      normalized == 'oil' ||
+      normalized == 'olio' ||
+      normalized == 'óleo' ||
+      normalized == 'oleo' ||
+      normalized == 'oli' ||
+      normalized == 'olio di oliva' ||
+      normalized == 'aceite de oliva' ||
+      normalized == 'olive oil' ||
+      normalized == 'óleo de oliva' ||
+      normalized == 'oleo de oliva' ||
+      normalized == 'oli doliva' ||
+      normalized == 'oli d oliva';
+
+  if (!isGenericOil) return trimmed;
+
+  if (usesFryingOil) {
+    return _oilNameForLanguage(trimmed, frying: true);
+  }
+  return _oilNameForLanguage(trimmed, frying: false);
+}
+
+String _foldOilName(String value) {
+  return value
+      .toLowerCase()
+      .replaceAll('á', 'a')
+      .replaceAll('à', 'a')
+      .replaceAll('ä', 'a')
+      .replaceAll('é', 'e')
+      .replaceAll('è', 'e')
+      .replaceAll('í', 'i')
+      .replaceAll('ì', 'i')
+      .replaceAll('ó', 'o')
+      .replaceAll('ò', 'o')
+      .replaceAll('ú', 'u')
+      .replaceAll('ù', 'u')
+      .replaceAll("'", ' ')
+      .replaceAll('’', ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+}
+
+String _oilNameForLanguage(String sample, {required bool frying}) {
+  final folded = _foldOilName(sample);
+  if (folded.contains('oil') || folded == 'oil') {
+    return frying ? 'Sunflower oil' : 'Extra virgin olive oil';
+  }
+  if (folded.contains('olio') || folded == 'olio') {
+    return frying ? 'Olio di girasole' : 'Olio extravergine di oliva';
+  }
+  if (folded.contains('azeite') ||
+      folded.contains('óleo') ||
+      folded.contains('oleo')) {
+    return frying ? 'Óleo de girassol' : 'Azeite de oliva virgem extra';
+  }
+  if (folded == 'oli' ||
+      folded.startsWith('oli ') ||
+      folded.contains('oli d')) {
+    return frying ? 'Oli de gira-sol' : 'Oli d\'oliva verge extra';
+  }
+  return frying ? 'Aceite de girasol' : 'Aceite de oliva virgen extra';
+}
+
 bool _isCookingWaterIngredient(String name) {
   final normalized = name.trim().toLowerCase();
   if (normalized.isEmpty) return false;
@@ -94,12 +211,13 @@ bool _isCookingWaterIngredient(String name) {
   return cookingWaterPatterns.any((pattern) => pattern.hasMatch(normalized));
 }
 
-List<StepFormItem> _mapSteps(dynamic raw) {
+List<StepFormItem> stepsFromAssistantJson(dynamic raw) {
   if (raw is! List) return [];
 
   return raw
-      .whereType<Map<String, dynamic>>()
-      .map((map) {
+      .whereType<Map<Object?, Object?>>()
+      .map((entry) {
+        final map = Map<String, dynamic>.from(entry);
         final description = (map['description'] as String? ?? '').trim();
         if (description.isEmpty) return null;
         return StepFormItem(
@@ -109,6 +227,54 @@ List<StepFormItem> _mapSteps(dynamic raw) {
       })
       .whereType<StepFormItem>()
       .toList();
+}
+
+/// Whether a form section already has user content (ignores empty placeholders).
+bool recipeFormSectionHasContent({
+  Iterable<IngredientFormItem>? ingredients,
+  Iterable<StepFormItem>? steps,
+}) {
+  if (ingredients != null) {
+    return ingredients.any((item) => item.name.trim().isNotEmpty);
+  }
+  if (steps != null) {
+    return steps.any((step) => step.description.trim().isNotEmpty);
+  }
+  return false;
+}
+
+List<IngredientFormItem> mergeParsedIngredients({
+  required List<IngredientFormItem> current,
+  required List<IngredientFormItem> parsed,
+  required bool replace,
+}) {
+  final incoming = parsed.isEmpty ? <IngredientFormItem>[] : parsed;
+  if (incoming.isEmpty) {
+    return current.isEmpty ? [IngredientFormItem()] : current;
+  }
+  if (replace || !recipeFormSectionHasContent(ingredients: current)) {
+    return List<IngredientFormItem>.from(incoming);
+  }
+  final kept = current.where((item) => item.name.trim().isNotEmpty).toList();
+  return [...kept, ...incoming];
+}
+
+List<StepFormItem> mergeParsedSteps({
+  required List<StepFormItem> current,
+  required List<StepFormItem> parsed,
+  required bool replace,
+}) {
+  final incoming = parsed.isEmpty ? <StepFormItem>[] : parsed;
+  if (incoming.isEmpty) {
+    return current.isEmpty ? [StepFormItem()] : current;
+  }
+  if (replace || !recipeFormSectionHasContent(steps: current)) {
+    return List<StepFormItem>.from(incoming);
+  }
+  final kept = current
+      .where((step) => step.description.trim().isNotEmpty)
+      .toList();
+  return [...kept, ...incoming];
 }
 
 List<String> tagsFromAssistantJson(dynamic raw) {

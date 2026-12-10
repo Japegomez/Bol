@@ -337,6 +337,11 @@ class AppLocalizationsEu extends AppLocalizations {
   }
 
   @override
+  String deleteRecipeConfirmPlanned(String title) {
+    return '\"$title\" otordu-planean dago. Ezabatzean planifikatzailetik eta erosketa-zerrendako osagaietatik ere kenduko da. Jarraitu?';
+  }
+
+  @override
   String get publishRecipeTitle => 'Argitaratu errezeta';
 
   @override
@@ -723,11 +728,146 @@ class AppLocalizationsEu extends AppLocalizations {
   String get noRecipeExample => 'Errezetarik gabe (adib. etxera ekarria)';
 
   @override
+  String get cookingPreferencesTitle => 'Preferencias de cocina';
+
+  @override
+  String get cookingPreferencesSubtitle =>
+      'Estas preferencias personalizan el asistente de recetas';
+
+  @override
+  String get cookingPreferencesQuizTitle => 'Tus preferencias de cocina';
+
+  @override
+  String get cookingPreferencesQuizSkip => 'Omitir por ahora';
+
+  @override
+  String get cookingPreferencesQuizNext => 'Siguiente';
+
+  @override
+  String get cookingPreferencesQuizFinish => 'Guardar y continuar';
+
+  @override
+  String get cookingPreferencesStepAllergies => 'Alergias e intolerancias';
+
+  @override
+  String get cookingPreferencesStepOils => 'Aceites que usas';
+
+  @override
+  String get cookingPreferencesStepDiet => 'Patrón alimentario';
+
+  @override
+  String get cookingPreferencesStepExtras => 'Preferencias extra';
+
+  @override
+  String get preferredOilLabel => 'Aceite habitual';
+
+  @override
+  String get fryingOilLabel => 'Aceite para freír';
+
+  @override
+  String get sameAsPreferredOil => 'Igual que el habitual';
+
+  @override
+  String get oilEvoo => 'Aceite de oliva virgen extra';
+
+  @override
+  String get oilOlive => 'Aceite de oliva';
+
+  @override
+  String get oilSunflower => 'Aceite de girasol';
+
+  @override
+  String get oilCoconut => 'Aceite de coco';
+
+  @override
+  String get oilSeed => 'Aceite de semillas';
+
+  @override
+  String get oilOther => 'Otro';
+
+  @override
+  String get oilOtherHint => 'p. ej. aceite de sésamo';
+
+  @override
+  String get oilOtherInvalid => 'Introduce un nombre de aceite válido y corto';
+
+  @override
+  String get dietPatternLabel => 'Patrón alimentario';
+
+  @override
+  String get dietOmnivore => 'Omnívoro';
+
+  @override
+  String get dietVegetarian => 'Vegetariano';
+
+  @override
+  String get dietVegan => 'Vegano';
+
+  @override
+  String get dietPescatarian => 'Pescetariano';
+
+  @override
+  String get dislikedIngredientsLabel => 'Ingredientes que no te gustan';
+
+  @override
+  String get dislikedIngredientsHint =>
+      'Añade ingredientes a evitar (no son alergias)';
+
+  @override
+  String get dislikedIngredientAdd => 'Añadir ingrediente';
+
+  @override
+  String get dislikedIngredientDialogTitle => 'Ingrediente a evitar';
+
+  @override
+  String get dislikedIngredientInvalid =>
+      'Introduce un nombre de ingrediente corto';
+
+  @override
+  String get dislikedIngredientLimitReached =>
+      'Puedes añadir hasta 20 ingredientes';
+
+  @override
+  String get spiceLevelLabel => 'Nivel de picante';
+
+  @override
+  String get spiceNone => 'Sin picante';
+
+  @override
+  String get spiceMild => 'Suave';
+
+  @override
+  String get spiceMedium => 'Medio';
+
+  @override
+  String get spiceHot => 'Fuerte';
+
+  @override
+  String get defaultServingsLabel => 'Raciones por defecto';
+
+  @override
   String get clearListTitle => 'Garbitu zerrenda';
 
   @override
   String get clearListConfirm =>
       'Erosketa-zerrendako elementu guztiak ezabatu?';
+
+  @override
+  String get clearCheckedTitle => 'Garbitu markatuak';
+
+  @override
+  String get clearCheckedConfirm =>
+      'Markatutako elementuak soilik ezabatu erosketa-zerrendatik?';
+
+  @override
+  String get clearCheckedItems => 'Garbitu markatuak';
+
+  @override
+  String get clearAllItems => 'Garbitu dena';
+
+  @override
+  String get shareListNothingToShare =>
+      'Ez dago partekatzeko markatu gabeko elementurik';
 
   @override
   String get shoppingListTitle => 'Erosketa-zerrenda';
@@ -1613,18 +1753,18 @@ class AppLocalizationsEu extends AppLocalizations {
   String get createRecipeManualSubtitle => 'Errezetaren eremu guztiak zuk bete';
 
   @override
-  String get createRecipeWithAssistant => 'IA laguntzailearekin sortu';
+  String get createRecipeWithAssistant => 'Diktatu laguntzaileari';
 
   @override
   String get createRecipeWithAssistantSubtitle =>
-      'Deskribatu platera eta IAk fitxa osatuko du';
+      'Deskribatu platera ozenki edo idatziz, eta laguntzaileak errezeta-fitxa prestatuko du';
 
   @override
   String get recipeAssistantTitle => 'Errezeta laguntzailea';
 
   @override
   String get recipeAssistantDescription =>
-      'Esan iezadazu zer jateko gogoa duzun, hozkailuan zer duzun, itsatsi errezeta bat, erantsi argazki bat edo dikta mikrofonoarekin.';
+      'Esan zer duzun gogoko, zer duzun hozkailuan edo itsatsi errezeta bat. Sakatu mikrofonoa diktatzeko.';
 
   @override
   String get recipeAssistantPromptHint =>
@@ -1690,7 +1830,7 @@ class AppLocalizationsEu extends AppLocalizations {
 
   @override
   String get recipeAssistantNotConfigured =>
-      'IA laguntzailea oraindik ez dago konfiguratuta.';
+      'Laguntzailea oraindik ez dago konfiguratuta.';
 
   @override
   String get recipeAssistantTimeout =>
@@ -1826,10 +1966,61 @@ class AppLocalizationsEu extends AppLocalizations {
   }
 
   @override
-  String get completeNutritionWithAssistant => 'IA-rekin osatu';
+  String get completeNutritionWithAssistant => 'Laguntzailearekin osatu';
 
   @override
-  String get completeTagsWithAssistant => 'IA-rekin osatu';
+  String get completeTagsWithAssistant => 'Laguntzailearekin osatu';
+
+  @override
+  String get dictateIngredients => 'Osagaiak dikta';
+
+  @override
+  String get dictateSteps => 'Pausoak dikta';
+
+  @override
+  String get dictateIngredientsSheetTitle => 'Osagaiak dikta edo itsatsi';
+
+  @override
+  String get dictateStepsSheetTitle => 'Pausoak dikta edo itsatsi';
+
+  @override
+  String get dictateIngredientsHint => 'Adib. 4 patata, 2 arrautza, gatza…';
+
+  @override
+  String get dictateStepsHint =>
+      'Adib. Zuritu patatak, frijitu, irabiatu arrautzak…';
+
+  @override
+  String get dictateConvertWithAssistant => 'Laguntzailearekin bihurtu';
+
+  @override
+  String get dictateReplaceSection => 'Ordeztu';
+
+  @override
+  String get dictateAppendSection => 'Gehitu';
+
+  @override
+  String get dictateMergeTitle => 'Nola aplikatu?';
+
+  @override
+  String get dictateMergeIngredientsMessage =>
+      'Errezetak osagaiak ditu. Ordeztu edo gehitu amaieran?';
+
+  @override
+  String get dictateMergeStepsMessage =>
+      'Errezetak pausoak ditu. Ordeztu edo gehitu amaieran?';
+
+  @override
+  String get dictateBlockingIngredients => 'Osagaiak bihurtzen…';
+
+  @override
+  String get dictateBlockingSteps => 'Pausoak bihurtzen…';
+
+  @override
+  String get dictateMicTooltip => 'Diktatu';
+
+  @override
+  String get dictateStopMicTooltip => 'Gelditu dikta';
 
   @override
   String get recipeAssistantNutritionSaved => 'Nutrizio fitxa osatuta';
@@ -1906,4 +2097,142 @@ class AppLocalizationsEu extends AppLocalizations {
   @override
   String get cookingNotificationChannelDescription =>
       'Sukaldaritza saioa martxan';
+
+  @override
+  String get createRecipeHeritageBanner =>
+      'Mantendu bizirik familiako errezetak';
+
+  @override
+  String get createRecipeFromPhoto =>
+      'Berreskuratu errezeta bat argazki batetik';
+
+  @override
+  String get createRecipeFromPhotoSubtitle =>
+      'Koaderno batetik, fitxa batetik edo ebaki batetik: laguntzaileak dagoen bezala transkribatzen du';
+
+  @override
+  String get photoImportTitle => 'Berreskuratu familiako errezeta bat';
+
+  @override
+  String get photoImportDescription =>
+      'Atera argazki bat koadernoko, fitxako edo ebakiko errezetari. Idatzi zen bezala transkribatuko dugu, eskuz idatzita egon arren.';
+
+  @override
+  String get photoImportTakePhoto => 'Atera argazkia';
+
+  @override
+  String get photoImportPickPhoto => 'Aukeratu galeriatik';
+
+  @override
+  String photoImportPagesHint(int count) {
+    return 'Errezetak hainbat orri baditu, gehitu $count argazki arte.';
+  }
+
+  @override
+  String get photoImportNoteLabel => 'Oharra laguntzailearentzat (aukerakoa)';
+
+  @override
+  String get photoImportNoteHint => 'Adib.: «basoa» urarena da';
+
+  @override
+  String get photoImportTranscribe => 'Transkribatu errezeta';
+
+  @override
+  String get photoImportBlocking => 'Errezeta arretaz irakurtzen…';
+
+  @override
+  String get recipeOriginTitle => 'Errezetaren jatorria';
+
+  @override
+  String get recipeOriginEmpty => 'Sakatu eskualdea mapan aukeratzeko';
+
+  @override
+  String get recipeOriginPickerTitle => 'Nongoa da errezeta?';
+
+  @override
+  String get recipeOriginPickerHint =>
+      'Sakatu erkidego bat mapan edo aukeratu zerrendan.';
+
+  @override
+  String get recipeOriginWholeCommunity => 'Erkidego osoa';
+
+  @override
+  String get recipeOriginProvinceLabel => 'Probintzia (aukerakoa)';
+
+  @override
+  String get recipeOriginClear => 'Kendu jatorria';
+
+  @override
+  String get recipeOriginConfirm => 'Erabili eskualde hau';
+
+  @override
+  String get spainMapSemantics => 'Espainiako mapa autonomia-erkidegoka';
+
+  @override
+  String get exploreRegionsTitle => 'Errezetak eskualdeka';
+
+  @override
+  String exploreRegionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Jatorria duten $count errezeta',
+      one: 'Jatorria duen errezeta 1',
+      zero: 'Oraindik ez dago jatorria duen errezetarik. Izan zaitez lehena!',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreRegionsTapHint =>
+      'Sakatu mapa edo aukeratu erkidegoak haien errezetak ikusteko';
+
+  @override
+  String get exploreRegionsShowMap => 'Erakutsi mapa';
+
+  @override
+  String get exploreRegionsHideMap => 'Ezkutatu mapa';
+
+  @override
+  String get recipeOriginLocalityLabel => 'Herria edo eskualdea (aukerakoa)';
+
+  @override
+  String get recipeOriginLocalityHint =>
+      'Adib.: La Alberca, Valles Pasiegos, Sierra de Cazorla';
+
+  @override
+  String get exploreRegionsBackToSpain => 'Espainia';
+
+  @override
+  String get exploreRegionsTapProvinceHint =>
+      'Sakatu probintzia bat iragazteko';
+
+  @override
+  String spainProvinceMapSemantics(String community) {
+    return '$community probintzien mapa';
+  }
+
+  @override
+  String get exploreRegionsFilterChip => 'Hautatu eskualdea';
+
+  @override
+  String get exploreRegionsClearFilter => 'Kendu iragazkia';
+
+  @override
+  String get exploreRegionsAddFilter => 'Gehitu iragazkia';
+
+  @override
+  String get exploreRegionsCommunitiesLabel => 'Autonomia erkidegoak';
+
+  @override
+  String get exploreRegionsPickCommunities => 'Aukeratu bat edo gehiago';
+
+  @override
+  String get exploreRegionsProvincesLabel => 'Probintziak';
+
+  @override
+  String get exploreRegionsAllProvinces => 'Probintzia guztiak';
+
+  @override
+  String get exploreRegionsNoRecipes => 'Oraindik ez dago hemengo errezetarik';
 }

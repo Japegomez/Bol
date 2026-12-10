@@ -93,7 +93,9 @@ const SUGGESTED_RECIPE_TAG_KEYS = [
 type AssistantMode =
   | "generate_recipe"
   | "generate_nutrition"
-  | "generate_tags";
+  | "generate_tags"
+  | "parse_ingredients"
+  | "parse_steps";
 
 type IngredientInput = {
   name: string;
@@ -282,6 +284,201 @@ function parseUserAllergens(body: unknown): string[] {
   }
   customs.sort();
   return [...predefined, ...customs.slice(0, MAX_CUSTOM_ALLERGENS)];
+}
+
+const OIL_CATALOG_KEYS = new Set([
+  "evoo",
+  "olive",
+  "sunflower",
+  "coconut",
+  "seed",
+]);
+const DIET_PATTERN_KEYS = new Set([
+  "omnivore",
+  "vegetarian",
+  "vegan",
+  "pescatarian",
+]);
+const SPICE_LEVEL_KEYS = new Set(["none", "mild", "medium", "hot"]);
+const MAX_DISLIKED_INGREDIENTS = 20;
+const MAX_DISLIKED_INGREDIENT_LENGTH = 40;
+
+type CookingPreferencesPayload = {
+  preferredOil: string;
+  fryingOil: string;
+  dietPattern: string;
+  dislikedIngredients: string[];
+  spiceLevel: string;
+  defaultServings: number;
+};
+
+function oilDisplayName(key: string): string {
+  if (key.startsWith("other:")) {
+    const substance = key.slice("other:".length).trim();
+    if (substance.length > 0) {
+      return substance[0]!.toUpperCase() + substance.slice(1);
+    }
+  }
+  switch (key) {
+    case "evoo":
+      return "Aceite de oliva virgen extra";
+    case "olive":
+      return "Aceite de oliva";
+    case "sunflower":
+      return "Aceite de girasol";
+    case "coconut":
+      return "Aceite de coco";
+    case "seed":
+      return "Aceite de semillas";
+    default:
+      return "Aceite de oliva virgen extra";
+  }
+}
+
+function normalizeOilPreferenceKey(
+  raw: unknown,
+  fallback: string,
+  allowSameAsDefault: boolean,
+): string {
+  if (typeof raw !== "string") return fallback;
+  const key = raw.trim().toLowerCase();
+  if (allowSameAsDefault && key === "same_as_default") return key;
+  if (OIL_CATALOG_KEYS.has(key)) return key;
+  if (key.startsWith("other:")) {
+    const substance = key.slice("other:".length).trim();
+    if (
+      substance.length > 0 &&
+      substance.length <= 40 &&
+      /^[a-z0-9][a-z0-9 _-]{0,39}$/.test(substance)
+    ) {
+      return `other:${substance}`;
+    }
+  }
+  return fallback;
+}
+
+function normalizeDietPatternKey(raw: unknown): string {
+  if (typeof raw !== "string") return "omnivore";
+  const key = raw.trim().toLowerCase();
+  return DIET_PATTERN_KEYS.has(key) ? key : "omnivore";
+}
+
+function normalizeSpiceLevelKey(raw: unknown): string {
+  if (typeof raw !== "string") return "mild";
+  const key = raw.trim().toLowerCase();
+  return SPICE_LEVEL_KEYS.has(key) ? key : "mild";
+}
+
+function normalizeDefaultServings(raw: unknown): number {
+  const value = typeof raw === "number"
+    ? Math.round(raw)
+    : typeof raw === "string"
+    ? Number.parseInt(raw, 10)
+    : NaN;
+  if (!Number.isFinite(value) || value < 1 || value > 12) return 4;
+  return value;
+}
+
+function normalizeDislikedIngredients(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const normalized = item.trim().toLowerCase().replace(/\s+/g, " ");
+    if (
+      normalized.length === 0 ||
+      normalized.length > MAX_DISLIKED_INGREDIENT_LENGTH ||
+      seen.has(normalized)
+    ) {
+      continue;
+    }
+    seen.add(normalized);
+    out.push(normalized);
+    if (out.length >= MAX_DISLIKED_INGREDIENTS) break;
+  }
+  return out;
+}
+
+function parseCookingPreferences(
+  body: unknown,
+): CookingPreferencesPayload | null {
+  const raw = (body as Record<string, unknown> | null)?.cookingPreferences;
+  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) {
+    return null;
+  }
+  const prefs = raw as Record<string, unknown>;
+  const preferredOil = normalizeOilPreferenceKey(
+    prefs.preferredOil,
+    "evoo",
+    false,
+  );
+  let fryingOil = normalizeOilPreferenceKey(
+    prefs.fryingOil,
+    "same_as_default",
+    true,
+  );
+  if (fryingOil === "same_as_default") {
+    fryingOil = preferredOil;
+  }
+  return {
+    preferredOil,
+    fryingOil,
+    dietPattern: normalizeDietPatternKey(prefs.dietPattern),
+    dislikedIngredients: normalizeDislikedIngredients(prefs.dislikedIngredients),
+    spiceLevel: normalizeSpiceLevelKey(prefs.spiceLevel),
+    defaultServings: normalizeDefaultServings(prefs.defaultServings),
+  };
+}
+
+function buildCookingPreferenceRules(
+  prefs: CookingPreferencesPayload,
+): string {
+  const preferredOilName = oilDisplayName(prefs.preferredOil);
+  const fryingOilName = oilDisplayName(prefs.fryingOil);
+
+  const dietRules = (() => {
+    switch (prefs.dietPattern) {
+      case "vegetarian":
+        return `- Diet pattern: vegetarian. Do NOT use meat, poultry, or fish/seafood. Eggs and dairy are allowed unless allergens forbid them. Align tags (e.g. vegetarian) when applicable.`;
+      case "vegan":
+        return `- Diet pattern: vegan. Do NOT use any animal products (meat, fish, eggs, dairy, honey, gelatin). Use plant analogues. Align tags (e.g. vegan) when applicable.`;
+      case "pescatarian":
+        return `- Diet pattern: pescatarian. Fish and seafood are allowed; do NOT use meat or poultry. Align tags when applicable.`;
+      default:
+        return `- Diet pattern: omnivore. No extra protein restrictions beyond allergens and dislikes.`;
+    }
+  })();
+
+  const spiceRules = (() => {
+    switch (prefs.spiceLevel) {
+      case "none":
+        return `- Spice level: none. Avoid chili, hot paprika, cayenne, fresh hot peppers, and similar heat. Mild sweet paprika is OK if traditional.`;
+      case "medium":
+        return `- Spice level: medium. Moderate heat is welcome (guindilla, chile, hot paprika) without making the dish extremely spicy.`;
+      case "hot":
+        return `- Spice level: hot. Prefer noticeably spicy seasoning when it fits the dish.`;
+      default:
+        return `- Spice level: mild. Light warmth only; do not make dishes strongly spicy unless the user asks.`;
+    }
+  })();
+
+  const dislikeRules = prefs.dislikedIngredients.length > 0
+    ? `- Disliked ingredients (taste preference, NOT allergies): ${
+      prefs.dislikedIngredients.join(", ")
+    }. Avoid them or substitute quietly. Never return allergen_conflict for these; they are not allergens.`
+    : `- Disliked ingredients: none configured.`;
+
+  return `
+
+COOKING PREFERENCES (personalization — apply when inventing or adapting; user text overrides servings/spice if they specify otherwise):
+- Everyday oil: ${preferredOilName}. When the recipe needs oil that is NOT deep-frying / frying in abundant hot oil, use this oil name (translated to the recipe language). Do NOT default to AOVE/EVOO or generic "oil"/"aceite".
+- Frying oil (abundant hot oil / deep-fry only): ${fryingOilName}. Use this instead of sunflower defaults for fritters, french fries, churros, fried chicken, etc.
+- Keep specialty oils only when the dish specifically requires them (e.g. sesame for Asian dressings) and they do not conflict with allergens.
+${dietRules}
+${dislikeRules}
+${spiceRules}
+- Default servings: ${prefs.defaultServings}. If the user does not specify a serving count, use ${prefs.defaultServings} (not the cuisine's "most common" count).`;
 }
 
 function filterAllergenKeysAgainstUser(
@@ -677,6 +874,85 @@ const nutritionSchema = {
   required: ["calories", "protein", "carbohydrates", "fat", "fiber"],
 };
 
+const ingredientItemSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    name: { type: "string" },
+    quantity: { type: ["number", "null"] },
+    unit: { type: ["string", "null"], enum: [...PREDEFINED_UNITS, null] },
+    category: { type: "string", enum: [...INGREDIENT_CATEGORY_KEYS] },
+    isOptional: { type: "boolean" },
+    isToTaste: { type: "boolean" },
+  },
+  required: [
+    "name",
+    "quantity",
+    "unit",
+    "category",
+    "isOptional",
+    "isToTaste",
+  ],
+};
+
+const stepItemSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    description: { type: "string" },
+    isOptional: { type: "boolean" },
+  },
+  required: ["description", "isOptional"],
+};
+
+const parseIngredientsSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    ingredients: {
+      type: "array",
+      items: ingredientItemSchema,
+    },
+  },
+  required: ["ingredients"],
+};
+
+const parseStepsSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    steps: {
+      type: "array",
+      items: stepItemSchema,
+    },
+  },
+  required: ["steps"],
+};
+
+const PARSE_INGREDIENTS_SYSTEM_PROMPT =
+  `You parse spoken or pasted ingredient lists for a meal planning app into structured ingredients.
+
+Rules:
+- Output ONLY the ingredients JSON schema. Do not invent a full recipe, title, steps, or nutrition.
+- Use the SAME language as the input text for ingredient names.
+- Parse quantities and units when present. Use isToTaste=true with null quantity/unit for "al gusto" / "to taste".
+- Keep ingredient names short and SINGULAR; capitalize the first letter.
+- Assign each ingredient the best matching category key from the allowed enum.
+- Mark garnish or truly optional items with isOptional=true.
+- Include every edible ingredient mentioned. Do not invent ingredients that were not said or written.
+- When oil is mentioned generically, prefer a specific oil name (extra virgin olive oil by default).`;
+
+const PARSE_STEPS_SYSTEM_PROMPT =
+  `You parse spoken or pasted cooking instructions for a meal planning app into structured preparation steps.
+
+Rules:
+- Output ONLY the steps JSON schema. Do not invent ingredients, title, servings, or nutrition.
+- Use the SAME language as the input text for step descriptions.
+- Split into clear, actionable steps. Each step should be 1–3 sentences covering techniques, heat, timing, and cues when present.
+- Preserve the cooking intent from the input; do not invent unrelated steps.
+- Use isOptional=true only for clearly optional finishing notes.
+- Include at least one non-optional step when the input describes any cooking action.`;
+
 type NutritionInput = {
   calories?: number | null;
   protein?: number | null;
@@ -807,38 +1083,11 @@ const recipeSchema = {
     },
     ingredients: {
       type: "array",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        properties: {
-          name: { type: "string" },
-          quantity: { type: ["number", "null"] },
-          unit: { type: ["string", "null"], enum: [...PREDEFINED_UNITS, null] },
-          category: { type: "string", enum: [...INGREDIENT_CATEGORY_KEYS] },
-          isOptional: { type: "boolean" },
-          isToTaste: { type: "boolean" },
-        },
-        required: [
-          "name",
-          "quantity",
-          "unit",
-          "category",
-          "isOptional",
-          "isToTaste",
-        ],
-      },
+      items: ingredientItemSchema,
     },
     steps: {
       type: "array",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        properties: {
-          description: { type: "string" },
-          isOptional: { type: "boolean" },
-        },
-        required: ["description", "isOptional"],
-      },
+      items: stepItemSchema,
     },
     nutrition: nutritionSchema,
   },
@@ -1109,6 +1358,35 @@ function validateAgainstSchema(
     return Array.isArray(parsed.tags);
   }
 
+  if (schemaName === "parsed_ingredients" || schema === parseIngredientsSchema) {
+    if (!Array.isArray(parsed.ingredients) || parsed.ingredients.length === 0) {
+      return false;
+    }
+    let hasRequiredIngredient = false;
+    for (const ingredient of parsed.ingredients) {
+      if (!isValidIngredient(ingredient)) return false;
+      const item = ingredient as Record<string, unknown>;
+      if (item.isOptional !== true && item.isToTaste !== true) {
+        hasRequiredIngredient = true;
+      }
+    }
+    return hasRequiredIngredient;
+  }
+
+  if (schemaName === "parsed_steps" || schema === parseStepsSchema) {
+    if (!Array.isArray(parsed.steps) || parsed.steps.length === 0) {
+      return false;
+    }
+    let hasRequiredStep = false;
+    for (const step of parsed.steps) {
+      if (!isValidStep(step)) return false;
+      if ((step as Record<string, unknown>).isOptional !== true) {
+        hasRequiredStep = true;
+      }
+    }
+    return hasRequiredStep;
+  }
+
   return true;
 }
 
@@ -1326,6 +1604,10 @@ Shared rules (all modes):
 - Always use SINGULAR ingredient names, even when quantity > 1 (e.g. "Patata" for 4 units, not "Patatas"; "Ajo", not "Ajos").
 - Capitalize the first letter of every ingredient name (e.g. "Patata", not "patata").
 - Do NOT list water used only for cooking techniques (boiling pasta, blanching, steaming, bain-marie, etc.). Mention that water in the steps instead. Only include water when it is consumed as part of the dish (soups, broths, drinks).
+- When the recipe needs oil, NEVER use a generic name like "oil", "aceite", "olive oil", or "aceite de oliva". Choose a specific type in the recipe language:
+  - Default: extra virgin olive oil (e.g. "Aceite de oliva virgen extra", "Extra virgin olive oil").
+  - If the oil is mainly for deep-frying / frying in abundant hot oil (e.g. fritters, fried chicken, churros, french fries), use sunflower oil (e.g. "Aceite de girasol", "Sunflower oil").
+  - Keep specialty oils only when the dish specifically requires them (sesame, coconut, etc.).
 ${TAG_SELECTION_RULES}
 - Estimate nutritional values PER SERVING as whole integers only (no decimals): calories in kcal, macros and fiber in grams. Provide your best reasonable estimates.
 - prepTime and cookTime are in minutes; use null if unknown.
@@ -1333,6 +1615,17 @@ ${TAG_SELECTION_RULES}
 
 const IMAGE_ONLY_USER_PROMPT =
   "Extract the recipe from the attached image(s) and fill the structured recipe fields. Prefer faithful transcription of any visible ingredients, quantities, and steps. Photos are expected to be of the same recipe: combine them if they are. If they clearly show different recipes, create ONLY the first recipe and ignore the others.";
+
+/** Family recipes (handwritten notebooks, cards, clippings): preserve, don't adapt. */
+const TRANSCRIBE_USER_PROMPT =
+  `Transcribe the family recipe in the attached image(s). They are usually handwritten pages from an old notebook, a recipe card or a newspaper clipping, often in Spanish or a regional language, sometimes with faded ink, crossed-out words or old spelling. All images are pages of the SAME recipe: combine them in order.
+Faithfulness rules (these override any default you would otherwise apply, including oil choices):
+- Keep the title, ingredients, quantities and steps as written. Do not modernize, improve, substitute or add ingredients or steps.
+- Keep traditional or approximate measures as written ("un vaso", "una pizca", "lo que admita", "un chorrito", "una onza"): put them in the unit/name and leave quantity null when there is no number; mark ingredients without an amount as to taste.
+- Fix only obvious spelling so the text is readable; keep regional words.
+- If a word is illegible, write your best guess followed by "(?)" instead of inventing.
+- Put any side notes, family remarks or original measures that need explanation in tips.
+- If the image has no recipe text at all, respond with {"error":"not_a_recipe_request"}.`;
 
 const ALLOWED_IMAGE_MIME_TYPES = new Set([
   "image/jpeg",
@@ -1604,7 +1897,9 @@ Deno.serve(async (req) => {
     if (
       mode !== "generate_recipe" &&
       mode !== "generate_nutrition" &&
-      mode !== "generate_tags"
+      mode !== "generate_tags" &&
+      mode !== "parse_ingredients" &&
+      mode !== "parse_steps"
     ) {
       return jsonResponse({ error: "invalid_mode" }, 400);
     }
@@ -1616,6 +1911,38 @@ Deno.serve(async (req) => {
       req,
     );
     if (!quotaResult.ok) return quotaResult.response;
+
+    if (mode === "parse_ingredients" || mode === "parse_steps") {
+      const text = typeof body?.text === "string" ? body.text.trim() : "";
+      if (!text) {
+        return jsonResponse({ error: "missing_input" }, 400);
+      }
+      if (text.length > 3000) {
+        return jsonResponse({ error: "prompt_too_long" }, 400);
+      }
+
+      if (mode === "parse_ingredients") {
+        const result = await callLlm(
+          PARSE_INGREDIENTS_SYSTEM_PROMPT,
+          text,
+          "parsed_ingredients",
+          parseIngredientsSchema,
+          4096,
+          { preferJsonObject: true, minMaxTokens: 2048 },
+        );
+        return jsonResponse({ ingredients: result.ingredients });
+      }
+
+      const result = await callLlm(
+        PARSE_STEPS_SYSTEM_PROMPT,
+        text,
+        "parsed_steps",
+        parseStepsSchema,
+        4096,
+        { preferJsonObject: true, minMaxTokens: 2048 },
+      );
+      return jsonResponse({ steps: result.steps });
+    }
 
     if (mode === "generate_recipe") {
       const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
@@ -1642,19 +1969,32 @@ Deno.serve(async (req) => {
 
       const userAllergens = parseUserAllergens(body);
       const allergenRules = buildAllergenRules(userAllergens);
+      const cookingPreferences = parseCookingPreferences(body);
+      const cookingPreferenceRules = cookingPreferences
+        ? buildCookingPreferenceRules(cookingPreferences)
+        : "";
+
+      const transcribe = body?.transcribe === true && images.length > 0;
 
       let userPrompt = prompt;
-      if (images.length > 0 && !prompt) {
+      if (transcribe) {
+        userPrompt = prompt
+          ? `${TRANSCRIBE_USER_PROMPT}\n\nNote from the user about this recipe (use it to interpret measures or add it to tips; do not change the recipe because of it): ${prompt}`
+          : TRANSCRIBE_USER_PROMPT;
+      } else if (images.length > 0 && !prompt) {
         userPrompt = IMAGE_ONLY_USER_PROMPT;
       } else if (images.length > 0 && prompt) {
         userPrompt =
           `${prompt}\n\nUse the attached image(s) as additional context for this recipe request. Photos are expected to be of the same recipe. If they clearly show different recipes, create ONLY the first recipe and ignore the others.`;
       }
 
-      // Keep allergen constraints on the user turn so they are not confused with
-      // the system "not_a_recipe_request" gate.
+      // Keep allergen / preference constraints on the user turn so they are not
+      // confused with the system "not_a_recipe_request" gate.
       if (allergenRules) {
         userPrompt = `${userPrompt}\n${allergenRules}`;
+      }
+      if (cookingPreferenceRules) {
+        userPrompt = `${userPrompt}\n${cookingPreferenceRules}`;
       }
 
       let result = await callLlm(

@@ -242,6 +242,68 @@ void main() {
       expect(form.steps.single, isA<StepFormItem>());
       expect(form.nutrition.hasAnyValue, isFalse);
     });
+
+    test('rewrites generic oil to EVOO by default', () {
+      final form = recipeFromAssistantJson({
+        'title': 'Ensalada',
+        'servings': 2,
+        'detectedLang': 'es',
+        'tags': <String>[],
+        'ingredients': [
+          {
+            'name': 'aceite de oliva',
+            'quantity': 2,
+            'unit': 'cucharada',
+            'category': 'oils_vinegars',
+            'isOptional': false,
+            'isToTaste': false,
+          },
+        ],
+        'steps': [
+          {'description': 'Aliñar la ensalada', 'isOptional': false},
+        ],
+        'nutrition': <String, dynamic>{},
+      });
+
+      expect(form.ingredients.single.name, 'Aceite de oliva virgen extra');
+    });
+
+    test('rewrites generic oil to sunflower oil when frying', () {
+      final form = recipeFromAssistantJson({
+        'title': 'Croquetas',
+        'servings': 4,
+        'detectedLang': 'es',
+        'tags': <String>[],
+        'ingredients': [
+          {
+            'name': 'Aceite',
+            'quantity': 500,
+            'unit': 'ml',
+            'category': 'oils_vinegars',
+            'isOptional': false,
+            'isToTaste': false,
+          },
+        ],
+        'steps': [
+          {
+            'description': 'Freír las croquetas en aceite abundante',
+            'isOptional': false,
+          },
+        ],
+        'nutrition': <String, dynamic>{},
+      });
+
+      expect(form.ingredients.single.name, 'Aceite de girasol');
+    });
+  });
+
+  group('normalizeAssistantOilName', () {
+    test('keeps specialty oils unchanged', () {
+      expect(
+        normalizeAssistantOilName('Aceite de sésamo', usesFryingOil: true),
+        'Aceite de sésamo',
+      );
+    });
   });
 
   group('tagsFromAssistantJson', () {

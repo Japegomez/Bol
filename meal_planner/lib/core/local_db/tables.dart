@@ -14,6 +14,9 @@ class LocalRecipes extends Table {
   DateTimeColumn get updatedAt => dateTime()();
   TextColumn get tips => text().nullable()();
   TextColumn get forkedFromId => text().nullable()();
+  TextColumn get originCommunity => text().nullable()();
+  TextColumn get originProvince => text().nullable()();
+  TextColumn get originLocality => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

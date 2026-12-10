@@ -1,4 +1,5 @@
 import 'package:meal_planner/core/locale/localized_data.dart';
+import 'package:meal_planner/features/regions/domain/spain_regions.dart';
 
 class PublicRecipeSummary {
   const PublicRecipeSummary({
@@ -12,6 +13,7 @@ class PublicRecipeSummary {
     required this.authorName,
     required this.avgScore,
     required this.ratingCount,
+    this.origin,
   });
 
   final String id;
@@ -24,6 +26,7 @@ class PublicRecipeSummary {
   final String authorName;
   final double avgScore;
   final int ratingCount;
+  final RecipeOrigin? origin;
 
   factory PublicRecipeSummary.fromJson(Map<String, dynamic> json) {
     return PublicRecipeSummary(
@@ -41,6 +44,11 @@ class PublicRecipeSummary {
       authorName: json['author_name']?.toString() ?? 'Usuario',
       avgScore: double.tryParse(json['avg_score']?.toString() ?? '0') ?? 0,
       ratingCount: int.tryParse(json['rating_count']?.toString() ?? '0') ?? 0,
+      origin: RecipeOrigin.fromCodes(
+        json['origin_community']?.toString(),
+        json['origin_province']?.toString(),
+        locality: json['origin_locality']?.toString(),
+      ),
     );
   }
 }

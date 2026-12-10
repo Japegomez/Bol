@@ -16,6 +16,9 @@ class Recipe implements SupadartClass<Recipe> {
   final DateTime createdAt;
   final DateTime updatedAt;
   final String? tips;
+  final String? originCommunity;
+  final String? originProvince;
+  final String? originLocality;
 
   const Recipe({
     required this.id,
@@ -30,6 +33,9 @@ class Recipe implements SupadartClass<Recipe> {
     required this.createdAt,
     required this.updatedAt,
     this.tips,
+    this.originCommunity,
+    this.originProvince,
+    this.originLocality,
   });
 
   static String get table_name => 'recipes';
@@ -45,6 +51,9 @@ class Recipe implements SupadartClass<Recipe> {
   static String get c_createdAt => 'created_at';
   static String get c_updatedAt => 'updated_at';
   static String get c_tips => 'tips';
+  static String get c_originCommunity => 'origin_community';
+  static String get c_originProvince => 'origin_province';
+  static String get c_originLocality => 'origin_locality';
 
   static List<Recipe> converter(List<Map<String, dynamic>> data) {
     return data.map(Recipe.fromJson).toList();
@@ -67,6 +76,9 @@ class Recipe implements SupadartClass<Recipe> {
     DateTime? createdAt,
     DateTime? updatedAt,
     String? tips,
+    String? originCommunity,
+    String? originProvince,
+    String? originLocality,
   }) {
     return {
       'id': ?id,
@@ -81,6 +93,9 @@ class Recipe implements SupadartClass<Recipe> {
       if (createdAt != null) 'created_at': createdAt.toUtc().toIso8601String(),
       if (updatedAt != null) 'updated_at': updatedAt.toUtc().toIso8601String(),
       'tips': ?tips,
+      'origin_community': ?originCommunity,
+      'origin_province': ?originProvince,
+      'origin_locality': ?originLocality,
     };
   }
 
@@ -97,6 +112,9 @@ class Recipe implements SupadartClass<Recipe> {
     DateTime? createdAt,
     DateTime? updatedAt,
     String? tips,
+    String? originCommunity,
+    String? originProvince,
+    String? originLocality,
   }) {
     return _generateMap(
       id: id,
@@ -111,6 +129,9 @@ class Recipe implements SupadartClass<Recipe> {
       createdAt: createdAt,
       updatedAt: updatedAt,
       tips: tips,
+      originCommunity: originCommunity,
+      originProvince: originProvince,
+      originLocality: originLocality,
     );
   }
 
@@ -127,6 +148,9 @@ class Recipe implements SupadartClass<Recipe> {
     DateTime? createdAt,
     DateTime? updatedAt,
     String? tips,
+    String? originCommunity,
+    String? originProvince,
+    String? originLocality,
   }) {
     return _generateMap(
       id: id,
@@ -141,6 +165,9 @@ class Recipe implements SupadartClass<Recipe> {
       createdAt: createdAt,
       updatedAt: updatedAt,
       tips: tips,
+      originCommunity: originCommunity,
+      originProvince: originProvince,
+      originLocality: originLocality,
     );
   }
 
@@ -172,6 +199,9 @@ class Recipe implements SupadartClass<Recipe> {
           ? DateTime.parse(jsonn['updated_at'].toString())
           : DateTime.fromMillisecondsSinceEpoch(0),
       tips: jsonn['tips'] != null ? jsonn['tips'].toString() : null,
+      originCommunity: jsonn['origin_community']?.toString(),
+      originProvince: jsonn['origin_province']?.toString(),
+      originLocality: jsonn['origin_locality']?.toString(),
     );
   }
 
@@ -188,6 +218,9 @@ class Recipe implements SupadartClass<Recipe> {
     DateTime? createdAt,
     DateTime? updatedAt,
     String? tips,
+    String? originCommunity,
+    String? originProvince,
+    String? originLocality,
   }) {
     return {
       'id': ?id,
@@ -202,6 +235,9 @@ class Recipe implements SupadartClass<Recipe> {
       'created_at': ?createdAt,
       'updated_at': ?updatedAt,
       'tips': ?tips,
+      'origin_community': ?originCommunity,
+      'origin_province': ?originProvince,
+      'origin_locality': ?originLocality,
     };
   }
 
@@ -219,6 +255,9 @@ class Recipe implements SupadartClass<Recipe> {
       createdAt: createdAt,
       updatedAt: updatedAt,
       tips: tips,
+      originCommunity: originCommunity,
+      originProvince: originProvince,
+      originLocality: originLocality,
     );
   }
 
@@ -236,6 +275,9 @@ class Recipe implements SupadartClass<Recipe> {
     Object? createdAt = _unset,
     Object? updatedAt = _unset,
     Object? tips = _unset,
+    Object? originCommunity = _unset,
+    Object? originProvince = _unset,
+    Object? originLocality = _unset,
   }) {
     return Recipe(
       id: id == _unset ? this.id : id as String,
@@ -250,6 +292,15 @@ class Recipe implements SupadartClass<Recipe> {
       createdAt: createdAt == _unset ? this.createdAt : createdAt as DateTime,
       updatedAt: updatedAt == _unset ? this.updatedAt : updatedAt as DateTime,
       tips: tips == _unset ? this.tips : tips as String?,
+      originCommunity: originCommunity == _unset
+          ? this.originCommunity
+          : originCommunity as String?,
+      originProvince: originProvince == _unset
+          ? this.originProvince
+          : originProvince as String?,
+      originLocality: originLocality == _unset
+          ? this.originLocality
+          : originLocality as String?,
     );
   }
 }

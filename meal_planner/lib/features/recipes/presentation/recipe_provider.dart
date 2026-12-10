@@ -6,6 +6,8 @@ import 'package:meal_planner/features/auth/domain/auth_state.dart';
 import 'package:meal_planner/features/auth/presentation/auth_provider.dart';
 import 'package:meal_planner/features/household/presentation/household_provider.dart';
 import 'package:meal_planner/features/planner/presentation/planner_provider.dart';
+import 'package:meal_planner/features/profile/domain/cooking_preferences.dart';
+import 'package:meal_planner/features/profile/presentation/profile_provider.dart';
 import 'package:meal_planner/features/recipes/data/recipe_assistant_repository.dart';
 import 'package:meal_planner/features/recipes/data/recipes_repository.dart';
 import 'package:meal_planner/features/recipes/domain/recipe_detail.dart';
@@ -295,12 +297,25 @@ class RecipeFormState {
 
 class RecipeFormNotifier
     extends AutoDisposeFamilyAsyncNotifier<RecipeFormState, String?> {
+  Future<int> _defaultServings() async {
+    try {
+      final profile = await ref.read(profileProvider.future);
+      return normalizeDefaultServings(
+        profile?.cookingPreferences.defaultServings ?? 4,
+      );
+    } catch (_) {
+      return 4;
+    }
+  }
+
   @override
   Future<RecipeFormState> build(String? recipeId) async {
     ref.watch(authStateProvider);
     final authState = ref.read(authStateProvider).valueOrNull;
     if (authState is! AuthAuthenticated) {
-      return RecipeFormState(data: RecipeFormData());
+      return RecipeFormState(
+        data: RecipeFormData(servings: await _defaultServings()),
+      );
     }
 
     if (recipeId == null) {
@@ -315,7 +330,9 @@ class RecipeFormNotifier
           adjustedAllergens: draft.adjustedAllergens,
         );
       }
-      return RecipeFormState(data: RecipeFormData());
+      return RecipeFormState(
+        data: RecipeFormData(servings: await _defaultServings()),
+      );
     }
 
     final detail = await ref
@@ -388,6 +405,7 @@ class RecipeFormNotifier
         ref.invalidate(recipeDetailProvider(current.recipeId!));
         ref.invalidate(recipeTagsProvider);
         ref.invalidate(recipesProvider);
+        ref.invalidate(planSlotsProvider);
         ref.invalidate(exploreRecipesProvider);
         ref.invalidate(publicTagsProvider);
         ref.invalidate(listTitleTranslationsProvider);

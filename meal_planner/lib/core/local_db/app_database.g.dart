@@ -148,6 +148,39 @@ class $LocalRecipesTable extends LocalRecipes
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _originCommunityMeta = const VerificationMeta(
+    'originCommunity',
+  );
+  @override
+  late final GeneratedColumn<String> originCommunity = GeneratedColumn<String>(
+    'origin_community',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _originProvinceMeta = const VerificationMeta(
+    'originProvince',
+  );
+  @override
+  late final GeneratedColumn<String> originProvince = GeneratedColumn<String>(
+    'origin_province',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _originLocalityMeta = const VerificationMeta(
+    'originLocality',
+  );
+  @override
+  late final GeneratedColumn<String> originLocality = GeneratedColumn<String>(
+    'origin_locality',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -163,6 +196,9 @@ class $LocalRecipesTable extends LocalRecipes
     updatedAt,
     tips,
     forkedFromId,
+    originCommunity,
+    originProvince,
+    originLocality,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -268,6 +304,33 @@ class $LocalRecipesTable extends LocalRecipes
         ),
       );
     }
+    if (data.containsKey('origin_community')) {
+      context.handle(
+        _originCommunityMeta,
+        originCommunity.isAcceptableOrUnknown(
+          data['origin_community']!,
+          _originCommunityMeta,
+        ),
+      );
+    }
+    if (data.containsKey('origin_province')) {
+      context.handle(
+        _originProvinceMeta,
+        originProvince.isAcceptableOrUnknown(
+          data['origin_province']!,
+          _originProvinceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('origin_locality')) {
+      context.handle(
+        _originLocalityMeta,
+        originLocality.isAcceptableOrUnknown(
+          data['origin_locality']!,
+          _originLocalityMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -329,6 +392,18 @@ class $LocalRecipesTable extends LocalRecipes
         DriftSqlType.string,
         data['${effectivePrefix}forked_from_id'],
       ),
+      originCommunity: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}origin_community'],
+      ),
+      originProvince: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}origin_province'],
+      ),
+      originLocality: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}origin_locality'],
+      ),
     );
   }
 
@@ -352,6 +427,9 @@ class LocalRecipe extends DataClass implements Insertable<LocalRecipe> {
   final DateTime updatedAt;
   final String? tips;
   final String? forkedFromId;
+  final String? originCommunity;
+  final String? originProvince;
+  final String? originLocality;
   const LocalRecipe({
     required this.id,
     required this.userId,
@@ -366,6 +444,9 @@ class LocalRecipe extends DataClass implements Insertable<LocalRecipe> {
     required this.updatedAt,
     this.tips,
     this.forkedFromId,
+    this.originCommunity,
+    this.originProvince,
+    this.originLocality,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -393,6 +474,15 @@ class LocalRecipe extends DataClass implements Insertable<LocalRecipe> {
     if (!nullToAbsent || forkedFromId != null) {
       map['forked_from_id'] = Variable<String>(forkedFromId);
     }
+    if (!nullToAbsent || originCommunity != null) {
+      map['origin_community'] = Variable<String>(originCommunity);
+    }
+    if (!nullToAbsent || originProvince != null) {
+      map['origin_province'] = Variable<String>(originProvince);
+    }
+    if (!nullToAbsent || originLocality != null) {
+      map['origin_locality'] = Variable<String>(originLocality);
+    }
     return map;
   }
 
@@ -419,6 +509,15 @@ class LocalRecipe extends DataClass implements Insertable<LocalRecipe> {
       forkedFromId: forkedFromId == null && nullToAbsent
           ? const Value.absent()
           : Value(forkedFromId),
+      originCommunity: originCommunity == null && nullToAbsent
+          ? const Value.absent()
+          : Value(originCommunity),
+      originProvince: originProvince == null && nullToAbsent
+          ? const Value.absent()
+          : Value(originProvince),
+      originLocality: originLocality == null && nullToAbsent
+          ? const Value.absent()
+          : Value(originLocality),
     );
   }
 
@@ -441,6 +540,9 @@ class LocalRecipe extends DataClass implements Insertable<LocalRecipe> {
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       tips: serializer.fromJson<String?>(json['tips']),
       forkedFromId: serializer.fromJson<String?>(json['forkedFromId']),
+      originCommunity: serializer.fromJson<String?>(json['originCommunity']),
+      originProvince: serializer.fromJson<String?>(json['originProvince']),
+      originLocality: serializer.fromJson<String?>(json['originLocality']),
     );
   }
   @override
@@ -460,6 +562,9 @@ class LocalRecipe extends DataClass implements Insertable<LocalRecipe> {
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'tips': serializer.toJson<String?>(tips),
       'forkedFromId': serializer.toJson<String?>(forkedFromId),
+      'originCommunity': serializer.toJson<String?>(originCommunity),
+      'originProvince': serializer.toJson<String?>(originProvince),
+      'originLocality': serializer.toJson<String?>(originLocality),
     };
   }
 
@@ -477,6 +582,9 @@ class LocalRecipe extends DataClass implements Insertable<LocalRecipe> {
     DateTime? updatedAt,
     Value<String?> tips = const Value.absent(),
     Value<String?> forkedFromId = const Value.absent(),
+    Value<String?> originCommunity = const Value.absent(),
+    Value<String?> originProvince = const Value.absent(),
+    Value<String?> originLocality = const Value.absent(),
   }) => LocalRecipe(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -491,6 +599,15 @@ class LocalRecipe extends DataClass implements Insertable<LocalRecipe> {
     updatedAt: updatedAt ?? this.updatedAt,
     tips: tips.present ? tips.value : this.tips,
     forkedFromId: forkedFromId.present ? forkedFromId.value : this.forkedFromId,
+    originCommunity: originCommunity.present
+        ? originCommunity.value
+        : this.originCommunity,
+    originProvince: originProvince.present
+        ? originProvince.value
+        : this.originProvince,
+    originLocality: originLocality.present
+        ? originLocality.value
+        : this.originLocality,
   );
   LocalRecipe copyWithCompanion(LocalRecipesCompanion data) {
     return LocalRecipe(
@@ -509,6 +626,15 @@ class LocalRecipe extends DataClass implements Insertable<LocalRecipe> {
       forkedFromId: data.forkedFromId.present
           ? data.forkedFromId.value
           : this.forkedFromId,
+      originCommunity: data.originCommunity.present
+          ? data.originCommunity.value
+          : this.originCommunity,
+      originProvince: data.originProvince.present
+          ? data.originProvince.value
+          : this.originProvince,
+      originLocality: data.originLocality.present
+          ? data.originLocality.value
+          : this.originLocality,
     );
   }
 
@@ -527,7 +653,10 @@ class LocalRecipe extends DataClass implements Insertable<LocalRecipe> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('tips: $tips, ')
-          ..write('forkedFromId: $forkedFromId')
+          ..write('forkedFromId: $forkedFromId, ')
+          ..write('originCommunity: $originCommunity, ')
+          ..write('originProvince: $originProvince, ')
+          ..write('originLocality: $originLocality')
           ..write(')'))
         .toString();
   }
@@ -547,6 +676,9 @@ class LocalRecipe extends DataClass implements Insertable<LocalRecipe> {
     updatedAt,
     tips,
     forkedFromId,
+    originCommunity,
+    originProvince,
+    originLocality,
   );
   @override
   bool operator ==(Object other) =>
@@ -564,7 +696,10 @@ class LocalRecipe extends DataClass implements Insertable<LocalRecipe> {
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.tips == this.tips &&
-          other.forkedFromId == this.forkedFromId);
+          other.forkedFromId == this.forkedFromId &&
+          other.originCommunity == this.originCommunity &&
+          other.originProvince == this.originProvince &&
+          other.originLocality == this.originLocality);
 }
 
 class LocalRecipesCompanion extends UpdateCompanion<LocalRecipe> {
@@ -581,6 +716,9 @@ class LocalRecipesCompanion extends UpdateCompanion<LocalRecipe> {
   final Value<DateTime> updatedAt;
   final Value<String?> tips;
   final Value<String?> forkedFromId;
+  final Value<String?> originCommunity;
+  final Value<String?> originProvince;
+  final Value<String?> originLocality;
   final Value<int> rowid;
   const LocalRecipesCompanion({
     this.id = const Value.absent(),
@@ -596,6 +734,9 @@ class LocalRecipesCompanion extends UpdateCompanion<LocalRecipe> {
     this.updatedAt = const Value.absent(),
     this.tips = const Value.absent(),
     this.forkedFromId = const Value.absent(),
+    this.originCommunity = const Value.absent(),
+    this.originProvince = const Value.absent(),
+    this.originLocality = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalRecipesCompanion.insert({
@@ -612,6 +753,9 @@ class LocalRecipesCompanion extends UpdateCompanion<LocalRecipe> {
     required DateTime updatedAt,
     this.tips = const Value.absent(),
     this.forkedFromId = const Value.absent(),
+    this.originCommunity = const Value.absent(),
+    this.originProvince = const Value.absent(),
+    this.originLocality = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        userId = Value(userId),
@@ -634,6 +778,9 @@ class LocalRecipesCompanion extends UpdateCompanion<LocalRecipe> {
     Expression<DateTime>? updatedAt,
     Expression<String>? tips,
     Expression<String>? forkedFromId,
+    Expression<String>? originCommunity,
+    Expression<String>? originProvince,
+    Expression<String>? originLocality,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -650,6 +797,9 @@ class LocalRecipesCompanion extends UpdateCompanion<LocalRecipe> {
       if (updatedAt != null) 'updated_at': updatedAt,
       if (tips != null) 'tips': tips,
       if (forkedFromId != null) 'forked_from_id': forkedFromId,
+      if (originCommunity != null) 'origin_community': originCommunity,
+      if (originProvince != null) 'origin_province': originProvince,
+      if (originLocality != null) 'origin_locality': originLocality,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -668,6 +818,9 @@ class LocalRecipesCompanion extends UpdateCompanion<LocalRecipe> {
     Value<DateTime>? updatedAt,
     Value<String?>? tips,
     Value<String?>? forkedFromId,
+    Value<String?>? originCommunity,
+    Value<String?>? originProvince,
+    Value<String?>? originLocality,
     Value<int>? rowid,
   }) {
     return LocalRecipesCompanion(
@@ -684,6 +837,9 @@ class LocalRecipesCompanion extends UpdateCompanion<LocalRecipe> {
       updatedAt: updatedAt ?? this.updatedAt,
       tips: tips ?? this.tips,
       forkedFromId: forkedFromId ?? this.forkedFromId,
+      originCommunity: originCommunity ?? this.originCommunity,
+      originProvince: originProvince ?? this.originProvince,
+      originLocality: originLocality ?? this.originLocality,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -730,6 +886,15 @@ class LocalRecipesCompanion extends UpdateCompanion<LocalRecipe> {
     if (forkedFromId.present) {
       map['forked_from_id'] = Variable<String>(forkedFromId.value);
     }
+    if (originCommunity.present) {
+      map['origin_community'] = Variable<String>(originCommunity.value);
+    }
+    if (originProvince.present) {
+      map['origin_province'] = Variable<String>(originProvince.value);
+    }
+    if (originLocality.present) {
+      map['origin_locality'] = Variable<String>(originLocality.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -752,6 +917,9 @@ class LocalRecipesCompanion extends UpdateCompanion<LocalRecipe> {
           ..write('updatedAt: $updatedAt, ')
           ..write('tips: $tips, ')
           ..write('forkedFromId: $forkedFromId, ')
+          ..write('originCommunity: $originCommunity, ')
+          ..write('originProvince: $originProvince, ')
+          ..write('originLocality: $originLocality, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4911,6 +5079,9 @@ typedef $$LocalRecipesTableCreateCompanionBuilder =
       required DateTime updatedAt,
       Value<String?> tips,
       Value<String?> forkedFromId,
+      Value<String?> originCommunity,
+      Value<String?> originProvince,
+      Value<String?> originLocality,
       Value<int> rowid,
     });
 typedef $$LocalRecipesTableUpdateCompanionBuilder =
@@ -4928,6 +5099,9 @@ typedef $$LocalRecipesTableUpdateCompanionBuilder =
       Value<DateTime> updatedAt,
       Value<String?> tips,
       Value<String?> forkedFromId,
+      Value<String?> originCommunity,
+      Value<String?> originProvince,
+      Value<String?> originLocality,
       Value<int> rowid,
     });
 
@@ -5002,6 +5176,21 @@ class $$LocalRecipesTableFilterComposer
 
   ColumnFilters<String> get forkedFromId => $composableBuilder(
     column: $table.forkedFromId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get originCommunity => $composableBuilder(
+    column: $table.originCommunity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get originProvince => $composableBuilder(
+    column: $table.originProvince,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get originLocality => $composableBuilder(
+    column: $table.originLocality,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5079,6 +5268,21 @@ class $$LocalRecipesTableOrderingComposer
     column: $table.forkedFromId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get originCommunity => $composableBuilder(
+    column: $table.originCommunity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get originProvince => $composableBuilder(
+    column: $table.originProvince,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get originLocality => $composableBuilder(
+    column: $table.originLocality,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalRecipesTableAnnotationComposer
@@ -5130,6 +5334,21 @@ class $$LocalRecipesTableAnnotationComposer
     column: $table.forkedFromId,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get originCommunity => $composableBuilder(
+    column: $table.originCommunity,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get originProvince => $composableBuilder(
+    column: $table.originProvince,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get originLocality => $composableBuilder(
+    column: $table.originLocality,
+    builder: (column) => column,
+  );
 }
 
 class $$LocalRecipesTableTableManager
@@ -5176,6 +5395,9 @@ class $$LocalRecipesTableTableManager
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<String?> tips = const Value.absent(),
                 Value<String?> forkedFromId = const Value.absent(),
+                Value<String?> originCommunity = const Value.absent(),
+                Value<String?> originProvince = const Value.absent(),
+                Value<String?> originLocality = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalRecipesCompanion(
                 id: id,
@@ -5191,6 +5413,9 @@ class $$LocalRecipesTableTableManager
                 updatedAt: updatedAt,
                 tips: tips,
                 forkedFromId: forkedFromId,
+                originCommunity: originCommunity,
+                originProvince: originProvince,
+                originLocality: originLocality,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5208,6 +5433,9 @@ class $$LocalRecipesTableTableManager
                 required DateTime updatedAt,
                 Value<String?> tips = const Value.absent(),
                 Value<String?> forkedFromId = const Value.absent(),
+                Value<String?> originCommunity = const Value.absent(),
+                Value<String?> originProvince = const Value.absent(),
+                Value<String?> originLocality = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalRecipesCompanion.insert(
                 id: id,
@@ -5223,6 +5451,9 @@ class $$LocalRecipesTableTableManager
                 updatedAt: updatedAt,
                 tips: tips,
                 forkedFromId: forkedFromId,
+                originCommunity: originCommunity,
+                originProvince: originProvince,
+                originLocality: originLocality,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

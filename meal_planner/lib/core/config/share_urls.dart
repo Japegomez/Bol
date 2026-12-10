@@ -40,7 +40,7 @@ abstract final class ShareUrls {
   static String? _locationFromKindAndId(String kind, String id) {
     final cleanId = id.endsWith('.html') ? id.substring(0, id.length - 5) : id;
     return switch (kind) {
-      'p' => '/home/explore/$cleanId',
+      'p' => '/home/explore/recipe/$cleanId',
       'r' => '/share/r/$cleanId',
       'h' =>
         '/home/profile/household/join?code=${Uri.encodeComponent(cleanId)}',

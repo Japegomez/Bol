@@ -702,6 +702,12 @@ abstract class AppLocalizations {
   /// **'Are you sure you want to delete \"{title}\"?'**
   String deleteRecipeConfirm(String title);
 
+  /// No description provided for @deleteRecipeConfirmPlanned.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{title}\" is in your meal plan. Deleting it will also remove it from the planner and its ingredients from the shopping list. Continue?'**
+  String deleteRecipeConfirmPlanned(String title);
+
   /// No description provided for @publishRecipeTitle.
   ///
   /// In en, this message translates to:
@@ -1416,6 +1422,234 @@ abstract class AppLocalizations {
   /// **'No recipe (e.g. takeout, eating out, etc.)'**
   String get noRecipeExample;
 
+  /// No description provided for @cookingPreferencesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooking preferences'**
+  String get cookingPreferencesTitle;
+
+  /// No description provided for @cookingPreferencesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'These preferences personalize the recipe assistant'**
+  String get cookingPreferencesSubtitle;
+
+  /// No description provided for @cookingPreferencesQuizTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your cooking preferences'**
+  String get cookingPreferencesQuizTitle;
+
+  /// No description provided for @cookingPreferencesQuizSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip for now'**
+  String get cookingPreferencesQuizSkip;
+
+  /// No description provided for @cookingPreferencesQuizNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get cookingPreferencesQuizNext;
+
+  /// No description provided for @cookingPreferencesQuizFinish.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and continue'**
+  String get cookingPreferencesQuizFinish;
+
+  /// No description provided for @cookingPreferencesStepAllergies.
+  ///
+  /// In en, this message translates to:
+  /// **'Allergies & intolerances'**
+  String get cookingPreferencesStepAllergies;
+
+  /// No description provided for @cookingPreferencesStepOils.
+  ///
+  /// In en, this message translates to:
+  /// **'Oils you use'**
+  String get cookingPreferencesStepOils;
+
+  /// No description provided for @cookingPreferencesStepDiet.
+  ///
+  /// In en, this message translates to:
+  /// **'Diet pattern'**
+  String get cookingPreferencesStepDiet;
+
+  /// No description provided for @cookingPreferencesStepExtras.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra preferences'**
+  String get cookingPreferencesStepExtras;
+
+  /// No description provided for @preferredOilLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyday oil'**
+  String get preferredOilLabel;
+
+  /// No description provided for @fryingOilLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Oil for frying'**
+  String get fryingOilLabel;
+
+  /// No description provided for @sameAsPreferredOil.
+  ///
+  /// In en, this message translates to:
+  /// **'Same as everyday oil'**
+  String get sameAsPreferredOil;
+
+  /// No description provided for @oilEvoo.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra virgin olive oil'**
+  String get oilEvoo;
+
+  /// No description provided for @oilOlive.
+  ///
+  /// In en, this message translates to:
+  /// **'Olive oil'**
+  String get oilOlive;
+
+  /// No description provided for @oilSunflower.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunflower oil'**
+  String get oilSunflower;
+
+  /// No description provided for @oilCoconut.
+  ///
+  /// In en, this message translates to:
+  /// **'Coconut oil'**
+  String get oilCoconut;
+
+  /// No description provided for @oilSeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Seed oil'**
+  String get oilSeed;
+
+  /// No description provided for @oilOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get oilOther;
+
+  /// No description provided for @oilOtherHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. sesame oil'**
+  String get oilOtherHint;
+
+  /// No description provided for @oilOtherInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a short valid oil name'**
+  String get oilOtherInvalid;
+
+  /// No description provided for @dietPatternLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Diet pattern'**
+  String get dietPatternLabel;
+
+  /// No description provided for @dietOmnivore.
+  ///
+  /// In en, this message translates to:
+  /// **'Omnivore'**
+  String get dietOmnivore;
+
+  /// No description provided for @dietVegetarian.
+  ///
+  /// In en, this message translates to:
+  /// **'Vegetarian'**
+  String get dietVegetarian;
+
+  /// No description provided for @dietVegan.
+  ///
+  /// In en, this message translates to:
+  /// **'Vegan'**
+  String get dietVegan;
+
+  /// No description provided for @dietPescatarian.
+  ///
+  /// In en, this message translates to:
+  /// **'Pescatarian'**
+  String get dietPescatarian;
+
+  /// No description provided for @dislikedIngredientsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Ingredients you dislike'**
+  String get dislikedIngredientsLabel;
+
+  /// No description provided for @dislikedIngredientsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add ingredients to avoid (not allergies)'**
+  String get dislikedIngredientsHint;
+
+  /// No description provided for @dislikedIngredientAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add ingredient'**
+  String get dislikedIngredientAdd;
+
+  /// No description provided for @dislikedIngredientDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ingredient to avoid'**
+  String get dislikedIngredientDialogTitle;
+
+  /// No description provided for @dislikedIngredientInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a short ingredient name'**
+  String get dislikedIngredientInvalid;
+
+  /// No description provided for @dislikedIngredientLimitReached.
+  ///
+  /// In en, this message translates to:
+  /// **'You can add up to 20 disliked ingredients'**
+  String get dislikedIngredientLimitReached;
+
+  /// No description provided for @spiceLevelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Spice level'**
+  String get spiceLevelLabel;
+
+  /// No description provided for @spiceNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No spice'**
+  String get spiceNone;
+
+  /// No description provided for @spiceMild.
+  ///
+  /// In en, this message translates to:
+  /// **'Mild'**
+  String get spiceMild;
+
+  /// No description provided for @spiceMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get spiceMedium;
+
+  /// No description provided for @spiceHot.
+  ///
+  /// In en, this message translates to:
+  /// **'Hot'**
+  String get spiceHot;
+
+  /// No description provided for @defaultServingsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Default servings'**
+  String get defaultServingsLabel;
+
   /// No description provided for @clearListTitle.
   ///
   /// In en, this message translates to:
@@ -1427,6 +1661,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete all items from the shopping list?'**
   String get clearListConfirm;
+
+  /// No description provided for @clearCheckedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear checked items'**
+  String get clearCheckedTitle;
+
+  /// No description provided for @clearCheckedConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete only the checked items from the shopping list?'**
+  String get clearCheckedConfirm;
+
+  /// No description provided for @clearCheckedItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear checked'**
+  String get clearCheckedItems;
+
+  /// No description provided for @clearAllItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get clearAllItems;
+
+  /// No description provided for @shareListNothingToShare.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no unchecked items to share'**
+  String get shareListNothingToShare;
 
   /// No description provided for @shoppingListTitle.
   ///
@@ -3075,13 +3339,13 @@ abstract class AppLocalizations {
   /// No description provided for @createRecipeWithAssistant.
   ///
   /// In en, this message translates to:
-  /// **'Create with AI assistant'**
+  /// **'Dictate to the assistant'**
   String get createRecipeWithAssistant;
 
   /// No description provided for @createRecipeWithAssistantSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Describe the dish and AI will build the recipe card'**
+  /// **'Describe the dish out loud or in writing and the assistant will build the recipe card'**
   String get createRecipeWithAssistantSubtitle;
 
   /// No description provided for @recipeAssistantTitle.
@@ -3093,7 +3357,7 @@ abstract class AppLocalizations {
   /// No description provided for @recipeAssistantDescription.
   ///
   /// In en, this message translates to:
-  /// **'Tell me what you\'re craving, what\'s in your fridge, paste a recipe, attach a photo, or dictate with the microphone.'**
+  /// **'Tell me what you\'re craving, what\'s in your fridge, or paste a recipe. Tap the microphone to dictate.'**
   String get recipeAssistantDescription;
 
   /// No description provided for @recipeAssistantPromptHint.
@@ -3201,7 +3465,7 @@ abstract class AppLocalizations {
   /// No description provided for @recipeAssistantNotConfigured.
   ///
   /// In en, this message translates to:
-  /// **'The AI assistant is not configured yet.'**
+  /// **'The assistant is not configured yet.'**
   String get recipeAssistantNotConfigured;
 
   /// No description provided for @recipeAssistantTimeout.
@@ -3429,14 +3693,110 @@ abstract class AppLocalizations {
   /// No description provided for @completeNutritionWithAssistant.
   ///
   /// In en, this message translates to:
-  /// **'Complete with AI'**
+  /// **'Complete with the assistant'**
   String get completeNutritionWithAssistant;
 
   /// No description provided for @completeTagsWithAssistant.
   ///
   /// In en, this message translates to:
-  /// **'Complete with AI'**
+  /// **'Complete with the assistant'**
   String get completeTagsWithAssistant;
+
+  /// No description provided for @dictateIngredients.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictate ingredients'**
+  String get dictateIngredients;
+
+  /// No description provided for @dictateSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictate steps'**
+  String get dictateSteps;
+
+  /// No description provided for @dictateIngredientsSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictate or paste ingredients'**
+  String get dictateIngredientsSheetTitle;
+
+  /// No description provided for @dictateStepsSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictate or paste steps'**
+  String get dictateStepsSheetTitle;
+
+  /// No description provided for @dictateIngredientsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'E.g. 4 potatoes, 2 eggs, a pinch of salt…'**
+  String get dictateIngredientsHint;
+
+  /// No description provided for @dictateStepsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'E.g. Peel the potatoes, fry them, beat the eggs…'**
+  String get dictateStepsHint;
+
+  /// No description provided for @dictateConvertWithAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert with assistant'**
+  String get dictateConvertWithAssistant;
+
+  /// No description provided for @dictateReplaceSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get dictateReplaceSection;
+
+  /// No description provided for @dictateAppendSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get dictateAppendSection;
+
+  /// No description provided for @dictateMergeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How should we apply this?'**
+  String get dictateMergeTitle;
+
+  /// No description provided for @dictateMergeIngredientsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This recipe already has ingredients. Replace them or add the new ones at the end?'**
+  String get dictateMergeIngredientsMessage;
+
+  /// No description provided for @dictateMergeStepsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This recipe already has steps. Replace them or add the new ones at the end?'**
+  String get dictateMergeStepsMessage;
+
+  /// No description provided for @dictateBlockingIngredients.
+  ///
+  /// In en, this message translates to:
+  /// **'Converting ingredients…'**
+  String get dictateBlockingIngredients;
+
+  /// No description provided for @dictateBlockingSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Converting steps…'**
+  String get dictateBlockingSteps;
+
+  /// No description provided for @dictateMicTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictate'**
+  String get dictateMicTooltip;
+
+  /// No description provided for @dictateStopMicTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop dictation'**
+  String get dictateStopMicTooltip;
 
   /// No description provided for @recipeAssistantNutritionSaved.
   ///
@@ -3575,6 +3935,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'In-progress cooking session'**
   String get cookingNotificationChannelDescription;
+
+  /// No description provided for @createRecipeHeritageBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep family recipes alive'**
+  String get createRecipeHeritageBanner;
+
+  /// No description provided for @createRecipeFromPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescue a recipe from a photo'**
+  String get createRecipeFromPhoto;
+
+  /// No description provided for @createRecipeFromPhotoSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'From a notebook, a card or a clipping: the assistant transcribes it as written'**
+  String get createRecipeFromPhotoSubtitle;
+
+  /// No description provided for @photoImportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescue a family recipe'**
+  String get photoImportTitle;
+
+  /// No description provided for @photoImportDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of the recipe in the notebook, card or clipping. We\'ll transcribe it faithfully, even if it\'s handwritten.'**
+  String get photoImportDescription;
+
+  /// No description provided for @photoImportTakePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get photoImportTakePhoto;
+
+  /// No description provided for @photoImportPickPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from gallery'**
+  String get photoImportPickPhoto;
+
+  /// No description provided for @photoImportPagesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'If the recipe spans several pages, add up to {count} photos.'**
+  String photoImportPagesHint(int count);
+
+  /// No description provided for @photoImportNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Note for the assistant (optional)'**
+  String get photoImportNoteLabel;
+
+  /// No description provided for @photoImportNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'E.g.: the \"glass\" is a water glass'**
+  String get photoImportNoteHint;
+
+  /// No description provided for @photoImportTranscribe.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe recipe'**
+  String get photoImportTranscribe;
+
+  /// No description provided for @photoImportBlocking.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the recipe carefully…'**
+  String get photoImportBlocking;
+
+  /// No description provided for @recipeOriginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe origin'**
+  String get recipeOriginTitle;
+
+  /// No description provided for @recipeOriginEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to choose the region on the map'**
+  String get recipeOriginEmpty;
+
+  /// No description provided for @recipeOriginPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Where is this recipe from?'**
+  String get recipeOriginPickerTitle;
+
+  /// No description provided for @recipeOriginPickerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a region on the map or choose it from the list.'**
+  String get recipeOriginPickerHint;
+
+  /// No description provided for @recipeOriginWholeCommunity.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole region'**
+  String get recipeOriginWholeCommunity;
+
+  /// No description provided for @recipeOriginProvinceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Province (optional)'**
+  String get recipeOriginProvinceLabel;
+
+  /// No description provided for @recipeOriginClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove origin'**
+  String get recipeOriginClear;
+
+  /// No description provided for @recipeOriginConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this region'**
+  String get recipeOriginConfirm;
+
+  /// No description provided for @spainMapSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Map of Spain by region'**
+  String get spainMapSemantics;
+
+  /// No description provided for @exploreRegionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipes by region'**
+  String get exploreRegionsTitle;
+
+  /// No description provided for @exploreRegionsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No recipes with an origin yet. Be the first!} =1{1 recipe with an origin} other{{count} recipes with an origin}}'**
+  String exploreRegionsCount(int count);
+
+  /// No description provided for @exploreRegionsTapHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the map or pick regions to see their recipes'**
+  String get exploreRegionsTapHint;
+
+  /// No description provided for @exploreRegionsShowMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Show map'**
+  String get exploreRegionsShowMap;
+
+  /// No description provided for @exploreRegionsHideMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide map'**
+  String get exploreRegionsHideMap;
+
+  /// No description provided for @recipeOriginLocalityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Town or area (optional)'**
+  String get recipeOriginLocalityLabel;
+
+  /// No description provided for @recipeOriginLocalityHint.
+  ///
+  /// In en, this message translates to:
+  /// **'E.g.: La Alberca, Valles Pasiegos, Sierra de Cazorla'**
+  String get recipeOriginLocalityHint;
+
+  /// No description provided for @exploreRegionsBackToSpain.
+  ///
+  /// In en, this message translates to:
+  /// **'Spain'**
+  String get exploreRegionsBackToSpain;
+
+  /// No description provided for @exploreRegionsTapProvinceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a province to filter'**
+  String get exploreRegionsTapProvinceHint;
+
+  /// No description provided for @spainProvinceMapSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Map of provinces in {community}'**
+  String spainProvinceMapSemantics(String community);
+
+  /// No description provided for @exploreRegionsFilterChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Select region'**
+  String get exploreRegionsFilterChip;
+
+  /// No description provided for @exploreRegionsClearFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filter'**
+  String get exploreRegionsClearFilter;
+
+  /// No description provided for @exploreRegionsAddFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Add filter'**
+  String get exploreRegionsAddFilter;
+
+  /// No description provided for @exploreRegionsCommunitiesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Regions'**
+  String get exploreRegionsCommunitiesLabel;
+
+  /// No description provided for @exploreRegionsPickCommunities.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick one or more'**
+  String get exploreRegionsPickCommunities;
+
+  /// No description provided for @exploreRegionsProvincesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Provinces'**
+  String get exploreRegionsProvincesLabel;
+
+  /// No description provided for @exploreRegionsAllProvinces.
+  ///
+  /// In en, this message translates to:
+  /// **'All provinces'**
+  String get exploreRegionsAllProvinces;
+
+  /// No description provided for @exploreRegionsNoRecipes.
+  ///
+  /// In en, this message translates to:
+  /// **'No recipes from here yet'**
+  String get exploreRegionsNoRecipes;
 }
 
 class _AppLocalizationsDelegate

@@ -19,6 +19,7 @@ import 'package:meal_planner/features/recipes/presentation/share_recipe.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_app_bar_title.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_step_text.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/translation_status_banner.dart';
+import 'package:meal_planner/features/regions/domain/spain_regions.dart';
 import 'package:meal_planner/features/social/domain/public_recipe_detail.dart';
 import 'package:meal_planner/features/social/presentation/public_recipe_translation_provider.dart';
 import 'package:meal_planner/features/social/presentation/social_provider.dart';
@@ -407,6 +408,26 @@ class _PublicRecipeDetailScreenState
                               count: detail.ratingCount,
                             ),
                             Text(l10n.servingsCount(detail.recipe.servings)),
+                            if (RecipeOrigin.fromCodes(
+                                  detail.recipe.originCommunity,
+                                  detail.recipe.originProvince,
+                                  locality: detail.recipe.originLocality,
+                                )
+                                case final origin?)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.place_outlined,
+                                    size: 16,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(origin.displayName),
+                                ],
+                              ),
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
