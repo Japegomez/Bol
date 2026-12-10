@@ -155,49 +155,6 @@ class _RecipePickerSheetState extends ConsumerState<RecipePickerSheet> {
             onSelectionChanged: (tags) => setState(() => _selectedTags = tags),
           ),
           const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Column(
-              children: [
-                ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  leading: const Icon(Icons.edit_note),
-                  title: Text(l10n.addFreeText),
-                  subtitle: Text(l10n.noRecipeExample),
-                  onTap: () {
-                    if (_leftoverMode) {
-                      setState(() => _leftoverMode = false);
-                    }
-                    _addTextEntry();
-                  },
-                ),
-                ListTile(
-                  selected: _leftoverMode,
-                  selectedTileColor: colorScheme.tertiaryContainer.withValues(
-                    alpha: 0.45,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  leading: Icon(
-                    Icons.dinner_dining_outlined,
-                    color: _leftoverMode
-                        ? colorScheme.onTertiaryContainer
-                        : null,
-                  ),
-                  title: Text(l10n.leftovers),
-                  subtitle: Text(l10n.leftoversShoppingHint),
-                  trailing: _leftoverMode
-                      ? Icon(Icons.check_circle, color: colorScheme.tertiary)
-                      : null,
-                  onTap: () => setState(() => _leftoverMode = !_leftoverMode),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
           Expanded(
             child: recipesAsync.when(
               loading: () => const SkeletonList(item: ListTileSkeleton()),
@@ -209,23 +166,84 @@ class _RecipePickerSheetState extends ConsumerState<RecipePickerSheet> {
                   query: _searchController.text,
                   tags: _selectedTags,
                 );
-
-                if (displayRecipes.isEmpty) {
-                  return Center(
-                    child: Text(
-                      hasActiveFilter
-                          ? l10n.noResults
-                          : l10n.noRecipesCreateInBook,
-                    ),
-                  );
-                }
+                final showEmptyRecipes = displayRecipes.isEmpty;
+                final itemCount =
+                    2 + (showEmptyRecipes ? 1 : displayRecipes.length);
 
                 return ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: displayRecipes.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                  itemCount: itemCount,
+                  separatorBuilder: (context, index) {
+                    if (index == 1) {
+                      return const Divider(height: 1);
+                    }
+                    if (index < 2 || showEmptyRecipes) {
+                      return const SizedBox.shrink();
+                    }
+                    return const Divider(height: 1);
+                  },
                   itemBuilder: (context, index) {
-                    final recipe = displayRecipes[index];
+                    if (index == 0) {
+                      return ListTile(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        leading: const Icon(Icons.edit_note),
+                        title: Text(l10n.addFreeText),
+                        subtitle: Text(l10n.noRecipeExample),
+                        onTap: () {
+                          if (_leftoverMode) {
+                            setState(() => _leftoverMode = false);
+                          }
+                          _addTextEntry();
+                        },
+                      );
+                    }
+
+                    if (index == 1) {
+                      return ListTile(
+                        selected: _leftoverMode,
+                        selectedTileColor: colorScheme.tertiaryContainer
+                            .withValues(alpha: 0.45),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        leading: Icon(
+                          Icons.dinner_dining_outlined,
+                          color: _leftoverMode
+                              ? colorScheme.onTertiaryContainer
+                              : null,
+                        ),
+                        title: Text(l10n.leftovers),
+                        subtitle: Text(l10n.leftoversShoppingHint),
+                        trailing: _leftoverMode
+                            ? Icon(
+                                Icons.check_circle,
+                                color: colorScheme.tertiary,
+                              )
+                            : null,
+                        onTap: () =>
+                            setState(() => _leftoverMode = !_leftoverMode),
+                      );
+                    }
+
+                    if (showEmptyRecipes) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 32,
+                        ),
+                        child: Center(
+                          child: Text(
+                            hasActiveFilter
+                                ? l10n.noResults
+                                : l10n.noRecipesCreateInBook,
+                          ),
+                        ),
+                      );
+                    }
+
+                    final recipe = displayRecipes[index - 2];
                     return ListTile(
                       title: Text(recipe.title),
                       subtitle: _leftoverMode
