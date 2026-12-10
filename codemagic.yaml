@@ -52,10 +52,13 @@ workflows:
       - name: Set build version
         script: |
           BUILD_NUMBER_OFFSET="${BUILD_NUMBER_OFFSET:-0}"
-          APP_VERSION=$(grep '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//; s/+.*//')
           # Released builds come from the vX.Y.Z tag created by release.yml; main's
           # pubspec is not bumped (protected branch), so the tag is the source of truth.
-          if [ -n "$CM_TAG" ]; then APP_VERSION="${CM_TAG#v}"; fi
+          if [ -z "$CM_TAG" ]; then
+            echo "ERROR: no git tag (CM_TAG empty). Release builds must run from a vX.Y.Z tag created by release.yml."
+            exit 1
+          fi
+          APP_VERSION="${CM_TAG#v}"
           WORKFLOW_BASE=$(($BUILD_NUMBER + BUILD_NUMBER_OFFSET))
 
           LATEST_PLAY=""
@@ -181,10 +184,13 @@ workflows:
       - name: Set build version
         script: |
           BUILD_NUMBER_OFFSET="${BUILD_NUMBER_OFFSET:-0}"
-          APP_VERSION=$(grep '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//; s/+.*//')
           # Released builds come from the vX.Y.Z tag created by release.yml; main's
           # pubspec is not bumped (protected branch), so the tag is the source of truth.
-          if [ -n "$CM_TAG" ]; then APP_VERSION="${CM_TAG#v}"; fi
+          if [ -z "$CM_TAG" ]; then
+            echo "ERROR: no git tag (CM_TAG empty). Release builds must run from a vX.Y.Z tag created by release.yml."
+            exit 1
+          fi
+          APP_VERSION="${CM_TAG#v}"
           if [ -n "$APP_STORE_APPLE_ID" ] && [ "$APP_STORE_APPLE_ID" != "0" ]; then
             LATEST_IOS=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || true)
             if [ -z "$LATEST_IOS" ] || [ "$LATEST_IOS" = "0" ]; then
