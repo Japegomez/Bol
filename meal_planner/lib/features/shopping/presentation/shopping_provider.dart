@@ -166,36 +166,58 @@ class ShoppingItemsNotifier extends AsyncNotifier<List<ShoppingItem>> {
     String? category,
   }) async {
     final previous = state.valueOrNull ?? const <ShoppingItem>[];
+    final itemIds = _consolidatedItemIds(previous, id);
+    final redundantIds = itemIds.where((itemId) => itemId != id).toSet();
+    final isConsolidated = redundantIds.isNotEmpty;
     final household = ref.read(currentHouseholdProvider).valueOrNull;
 
-    state = AsyncData(
-      previous.map((item) {
-        if (item.id == id) {
-          return item.copyWith(
+    state = AsyncData([
+      for (final item in previous)
+        if (item.id == id)
+          item.copyWith(
             name: name,
             quantity: quantity,
             unit: unit,
             category: category,
-          );
-        }
-        return item;
-      }).toList(),
-    );
+            planSlotId: isConsolidated ? null : item.planSlotId,
+            ingredientId: isConsolidated ? null : item.ingredientId,
+          )
+        else if (!redundantIds.contains(item.id))
+          item,
+    ]);
 
+    ShoppingItem? updated;
     try {
-      final updated = await _repository.updateItem(
+      updated = await _repository.updateItem(
         id: id,
         name: name,
         quantity: quantity,
         unit: unit,
         category: category,
+        clearPlanSlot: isConsolidated,
         householdId: household?.id,
       );
-      state = AsyncData(
-        previous.map((item) => item.id == id ? updated : item).toList(),
-      );
+      if (redundantIds.isNotEmpty) {
+        await Future.wait(
+          redundantIds.map(
+            (itemId) =>
+                _repository.deleteItem(itemId, householdId: household?.id),
+          ),
+        );
+      }
+      state = AsyncData([
+        for (final item in previous)
+          if (item.id == id)
+            updated
+          else if (!redundantIds.contains(item.id))
+            item,
+      ]);
     } catch (_) {
-      state = AsyncData(previous);
+      if (updated != null) {
+        await reload();
+      } else {
+        state = AsyncData(previous);
+      }
     }
   }
 
@@ -246,9 +268,25 @@ class ShoppingItemsNotifier extends AsyncNotifier<List<ShoppingItem>> {
       state = AsyncData(previous);
     }
   }
+
+  Future<void> clearCheckedItems() async {
+    final list = await ref.read(activeShoppingListProvider.future);
+    final previous = state.valueOrNull ?? const <ShoppingItem>[];
+    final household = ref.read(currentHouseholdProvider).valueOrNull;
+    final remaining = previous.where((item) => !item.isChecked).toList();
+
+    state = AsyncData(remaining);
+
+    try {
+      await _repository.clearCheckedItems(list.id, householdId: household?.id);
+    } catch (_) {
+      state = AsyncData(previous);
+    }
+  }
 }
 
-/// Groups items by category with unchecked first, then checked at the end.
+/// Groups items by category, keeping a stable alphabetical order regardless of
+/// checked state.
 Map<String, List<ShoppingItem>> groupShoppingItemsByCategory(
   List<ShoppingItem> items,
 ) {
@@ -261,10 +299,15 @@ Map<String, List<ShoppingItem>> groupShoppingItemsByCategory(
 
   for (final category in grouped.keys) {
     grouped[category]!.sort((a, b) {
-      if (a.isChecked != b.isChecked) {
-        return a.isChecked ? 1 : -1;
-      }
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      if (byName != 0) return byName;
+      final byUnit = (normalizeUnit(a.unit) ?? '').compareTo(
+        normalizeUnit(b.unit) ?? '',
+      );
+      if (byUnit != 0) return byUnit;
+      final byCreatedAt = a.createdAt.compareTo(b.createdAt);
+      if (byCreatedAt != 0) return byCreatedAt;
+      return a.id.compareTo(b.id);
     });
   }
 
@@ -326,8 +369,11 @@ String formatShoppingListForShare(
   final buffer = StringBuffer('${l10n.shoppingListTitle}\n\n');
 
   for (final entry in grouped.entries) {
+    final unchecked = entry.value.where((item) => !item.isChecked).toList();
+    if (unchecked.isEmpty) continue;
+
     buffer.writeln('${localizedCategoryLabel(l10n, entry.key)}:');
-    for (final item in entry.value) {
+    for (final item in unchecked) {
       buffer.writeln(
         '• ${formatShoppingItemLabel(l10n, name: item.name, quantity: item.quantity, unit: item.unit)}',
       );

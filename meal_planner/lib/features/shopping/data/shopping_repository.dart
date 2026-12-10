@@ -118,7 +118,6 @@ class ShoppingRepository {
             .from(ShoppingItem.table_name)
             .select()
             .eq(ShoppingItem.c_shoppingListId, listId)
-            .order(ShoppingItem.c_isChecked)
             .order(ShoppingItem.c_category)
             .order(ShoppingItem.c_name);
 
@@ -237,6 +236,7 @@ class ShoppingRepository {
     num? quantity,
     String? unit,
     String? category,
+    bool clearPlanSlot = false,
     String? householdId,
   }) async {
     final isOnline = await NetworkStatus.isOnline;
@@ -245,14 +245,14 @@ class ShoppingRepository {
     if (isOnline) {
       final data = await supabase
           .from(ShoppingItem.table_name)
-          .update(
-            ShoppingItem.update(
-              name: name,
-              quantity: quantity,
-              unit: unit,
-              category: category,
-            ),
-          )
+          .update({
+            ShoppingItem.c_name: name,
+            ShoppingItem.c_quantity: quantity?.toString(),
+            ShoppingItem.c_unit: unit,
+            ShoppingItem.c_category: category,
+            if (clearPlanSlot) ShoppingItem.c_planSlotId: null,
+            if (clearPlanSlot) ShoppingItem.c_ingredientId: null,
+          })
           .eq(ShoppingItem.c_id, id)
           .select()
           .single();
@@ -272,6 +272,8 @@ class ShoppingRepository {
       quantity: quantity,
       unit: unit,
       category: category,
+      planSlotId: clearPlanSlot ? null : existing.planSlotId,
+      ingredientId: clearPlanSlot ? null : existing.ingredientId,
     );
     await _cache.upsertShoppingItemWithPendingOp(
       item: updated,
@@ -282,6 +284,7 @@ class ShoppingRepository {
         'quantity': quantity,
         'unit': unit,
         'category': category,
+        if (clearPlanSlot) 'clearPlanSlot': true,
       },
     );
     return updated;
@@ -320,6 +323,34 @@ class ShoppingRepository {
       listId: listId,
       payload: {'listId': listId},
     );
+  }
+
+  Future<void> clearCheckedItems(String listId, {String? householdId}) async {
+    final isOnline = await NetworkStatus.isOnline;
+    await _guardOfflineMutation(householdId: householdId, isOnline: isOnline);
+
+    final items = await getItemsForList(listId);
+    final checkedIds = [
+      for (final item in items)
+        if (item.isChecked) item.id,
+    ];
+    if (checkedIds.isEmpty) return;
+
+    if (isOnline) {
+      await supabase
+          .from(ShoppingItem.table_name)
+          .delete()
+          .eq(ShoppingItem.c_shoppingListId, listId)
+          .eq(ShoppingItem.c_isChecked, true);
+      for (final id in checkedIds) {
+        await _cache.deleteShoppingItem(id);
+      }
+      return;
+    }
+
+    for (final id in checkedIds) {
+      await _cache.deleteShoppingItemWithPendingOp(id: id, payload: {'id': id});
+    }
   }
 }
 
