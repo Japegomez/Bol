@@ -53,6 +53,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     return ref.read(exploreRecipesProvider.notifier).reload();
   }
 
+  void _openRegions() {
+    ref.read(exploreRegionSelectionProvider.notifier).state = ref
+        .read(exploreFilterProvider)
+        .regions;
+    ref.invalidate(publicRecipeOriginCountsProvider);
+    context.push('/home/explore/regions');
+  }
+
   void _onSearchChanged(String value) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () {
@@ -136,7 +144,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      onPressed: () => context.push('/home/explore/regions'),
+                      onPressed: _openRegions,
                       onDeleted: () {
                         ref.read(exploreFilterProvider.notifier).state = filter
                             .copyWith(clearRegions: true);
@@ -154,7 +162,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       ),
                     )
                   : FilledButton.icon(
-                      onPressed: () => context.push('/home/explore/regions'),
+                      onPressed: _openRegions,
                       icon: const Icon(Icons.map_outlined, size: 18),
                       label: Text(l10n.exploreRegionsFilterChip),
                       style: FilledButton.styleFrom(

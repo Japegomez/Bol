@@ -13,6 +13,7 @@ import 'package:meal_planner/features/onboarding/presentation/onboarding_provide
 import 'package:meal_planner/features/profile/presentation/cooking_preferences_onboarding_provider.dart';
 import 'package:meal_planner/features/profile/presentation/cooking_preferences_quiz.dart';
 import 'package:meal_planner/features/shopping/presentation/shopping_provider.dart';
+import 'package:meal_planner/features/social/presentation/social_provider.dart';
 
 class HomeShell extends ConsumerWidget {
   const HomeShell({required this.navigationShell, super.key});
@@ -44,6 +45,10 @@ class HomeShell extends ConsumerWidget {
       initialLocation: index == navigationShell.currentIndex,
     );
 
+    if (index == 0) {
+      // Region map counts may have changed while editing recipes elsewhere.
+      ref.invalidate(publicRecipeOriginCountsProvider);
+    }
     if (index == 3) {
       ref.read(shoppingItemsProvider.notifier).reload();
     }
