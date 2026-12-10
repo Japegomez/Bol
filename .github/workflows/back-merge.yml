@@ -1,0 +1,41 @@
+name: Back-merge
+
+# Every push to main (squash or merge) leaves a tip that develop lacks, so the
+# next develop → main PR lists old commits / shows as BEHIND. Bring main into
+# develop right away: fast-forward when develop has nothing new, otherwise a
+# regular merge commit. Pushes with GITHUB_TOKEN do not re-trigger workflows.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  back-merge:
+    name: Back-merge main into develop
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+          fetch-depth: 0
+
+      - name: Merge main into develop
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          if git merge-base --is-ancestor origin/main HEAD; then
+            echo "develop already contains main"
+            exit 0
+          fi
+          if ! git merge --ff-only origin/main; then
+            git merge --no-edit -m "chore: back-merge main into develop" origin/main || {
+              echo "::error::Conflicts merging main into develop. Merge main into develop manually."
+              exit 1
+            }
+          fi
+          git push origin HEAD:develop
