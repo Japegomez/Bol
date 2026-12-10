@@ -10,6 +10,7 @@ import 'package:meal_planner/core/supabase/models/recipe_step.dart';
 import 'package:meal_planner/core/supabase/supabase_client.dart';
 import 'package:meal_planner/core/utils/safe_image_url.dart';
 import 'package:meal_planner/features/regions/domain/region_recipe_counts.dart';
+import 'package:meal_planner/features/regions/domain/spain_regions.dart';
 import 'package:meal_planner/features/social/domain/public_recipe_detail.dart';
 import 'package:meal_planner/features/social/domain/public_recipe_summary.dart';
 

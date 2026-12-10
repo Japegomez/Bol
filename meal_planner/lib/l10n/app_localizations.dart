@@ -1272,6 +1272,30 @@ abstract class AppLocalizations {
   /// **'Today'**
   String get today;
 
+  /// No description provided for @plannerMonthPickerTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Select month'**
+  String get plannerMonthPickerTooltip;
+
+  /// No description provided for @plannerPlannedDayLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'Day with planned meals'**
+  String get plannerPlannedDayLegend;
+
+  /// No description provided for @previousMonthTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous month'**
+  String get previousMonthTooltip;
+
+  /// No description provided for @nextMonthTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Next month'**
+  String get nextMonthTooltip;
+
   /// No description provided for @showRecipeBookTooltip.
   ///
   /// In en, this message translates to:

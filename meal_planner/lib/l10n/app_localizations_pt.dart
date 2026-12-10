@@ -650,6 +650,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get today => 'Hoje';
 
   @override
+  String get plannerMonthPickerTooltip => 'Selecionar mês';
+
+  @override
+  String get plannerPlannedDayLegend => 'Dia com receitas planeadas';
+
+  @override
+  String get previousMonthTooltip => 'Mês anterior';
+
+  @override
+  String get nextMonthTooltip => 'Mês seguinte';
+
+  @override
   String get showRecipeBookTooltip => 'Mostrar livro de receitas';
 
   @override

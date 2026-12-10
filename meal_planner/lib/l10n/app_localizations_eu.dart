@@ -648,6 +648,19 @@ class AppLocalizationsEu extends AppLocalizations {
   String get today => 'Gaur';
 
   @override
+  String get plannerMonthPickerTooltip => 'Hautatu hilabetea';
+
+  @override
+  String get plannerPlannedDayLegend =>
+      'Planifikatutako errezetak dituen eguna';
+
+  @override
+  String get previousMonthTooltip => 'Aurreko hilabetea';
+
+  @override
+  String get nextMonthTooltip => 'Hurrengo hilabetea';
+
+  @override
   String get showRecipeBookTooltip => 'Erakutsi errezeta-liburua';
 
   @override

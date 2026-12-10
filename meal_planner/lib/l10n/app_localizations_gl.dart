@@ -648,6 +648,18 @@ class AppLocalizationsGl extends AppLocalizations {
   String get today => 'Hoxe';
 
   @override
+  String get plannerMonthPickerTooltip => 'Seleccionar mes';
+
+  @override
+  String get plannerPlannedDayLegend => 'Día con receitas planificadas';
+
+  @override
+  String get previousMonthTooltip => 'Mes anterior';
+
+  @override
+  String get nextMonthTooltip => 'Mes seguinte';
+
+  @override
   String get showRecipeBookTooltip => 'Mostrar receitar';
 
   @override
