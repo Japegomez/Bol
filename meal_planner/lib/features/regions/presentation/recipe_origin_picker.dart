@@ -85,6 +85,10 @@ class _RecipeOriginPickerScreenState extends State<RecipeOriginPickerScreen> {
     final community = _community;
     final showProvinceMap =
         _viewingProvinces && community != null && !community.isSingleProvince;
+    final mapMaxHeight = (MediaQuery.sizeOf(context).height * 0.55).clamp(
+      420.0,
+      640.0,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -138,13 +142,13 @@ class _RecipeOriginPickerScreenState extends State<RecipeOriginPickerScreen> {
                     key: ValueKey('picker-prov-${community.code}'),
                     communityCode: community.code,
                     selectedProvince: _provinceCode,
-                    maxHeight: 200,
+                    maxHeight: mapMaxHeight,
                     onProvinceTap: _toggleProvince,
                   )
                 : SpainRegionMap(
                     key: const ValueKey('picker-spain'),
                     selectedCommunity: _communityCode,
-                    maxHeight: 200,
+                    maxHeight: mapMaxHeight,
                     onCommunityTap: _selectCommunity,
                   ),
           ),

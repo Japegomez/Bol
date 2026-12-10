@@ -31,15 +31,32 @@ class _ExploreRegionsScreenState extends ConsumerState<ExploreRegionsScreen> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    // Read-only during initState — writing providers here throws.
+    final draft = ref.read(exploreRegionSelectionProvider);
     final applied = ref.read(exploreFilterProvider).regions;
-    ref.read(exploreRegionSelectionProvider.notifier).state = applied;
-    _focusedCommunity = applied.multiProvinceCommunities.firstOrNull?.code;
+    final initial = draft.isEmpty ? applied : draft;
+    _focusedCommunity = initial.multiProvinceCommunities.firstOrNull?.code;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncDraftFromAppliedFilter();
+      ref.invalidate(publicRecipeOriginCountsProvider);
+    });
   }
 
   @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
+  }
+
+  /// Align the in-progress draft with the Explore filter after the first frame.
+  void _syncDraftFromAppliedFilter() {
+    final applied = ref.read(exploreFilterProvider).regions;
+    if (ref.read(exploreRegionSelectionProvider) == applied) return;
+    ref.read(exploreRegionSelectionProvider.notifier).state = applied;
+    setState(() {
+      _focusedCommunity = applied.multiProvinceCommunities.firstOrNull?.code;
+    });
   }
 
   void _onScroll() {
@@ -52,6 +69,10 @@ class _ExploreRegionsScreenState extends ConsumerState<ExploreRegionsScreen> {
   void _update(RegionSelection Function(RegionSelection) change) {
     final notifier = ref.read(exploreRegionSelectionProvider.notifier);
     notifier.state = change(notifier.state);
+  }
+
+  void _toggleProvince(String code) {
+    _update((s) => s.toggleProvince(code));
   }
 
   void _selectCommunity(String code) {
@@ -85,9 +106,8 @@ class _ExploreRegionsScreenState extends ConsumerState<ExploreRegionsScreen> {
   }
 
   Future<void> _refresh() async {
-    ref.invalidate(publicRecipeOriginCountsProvider);
     await Future.wait([
-      ref.read(publicRecipeOriginCountsProvider.future),
+      ref.refresh(publicRecipeOriginCountsProvider.future),
       ref.read(regionRecipesProvider.notifier).reload(),
     ]);
   }
@@ -105,6 +125,10 @@ class _ExploreRegionsScreenState extends ConsumerState<ExploreRegionsScreen> {
         focused != null &&
         !focused.isSingleProvince &&
         selection.communities.contains(focused.code);
+    final mapMaxHeight = (MediaQuery.sizeOf(context).height * 0.50).clamp(
+      360.0,
+      580.0,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -174,15 +198,14 @@ class _ExploreRegionsScreenState extends ConsumerState<ExploreRegionsScreen> {
                                   p.code,
                             },
                             counts: counts.provinceCountsFor(focused),
-                            maxHeight: 300,
-                            onProvinceTap: (code) =>
-                                _update((s) => s.toggleProvince(code)),
+                            maxHeight: mapMaxHeight,
+                            onProvinceTap: _toggleProvince,
                           )
                         : SpainRegionMap(
                             key: const ValueKey('explore-spain'),
                             counts: counts.byCommunity,
                             selectedCommunities: selection.communities,
-                            maxHeight: 300,
+                            maxHeight: mapMaxHeight,
                             onCommunityTap: _selectCommunity,
                           ),
                   ),
@@ -211,8 +234,7 @@ class _ExploreRegionsScreenState extends ConsumerState<ExploreRegionsScreen> {
                       key: const ValueKey('explore-regions-provinces'),
                       selection: selection,
                       counts: counts,
-                      onToggle: (code) =>
-                          _update((s) => s.toggleProvince(code)),
+                      onToggle: _toggleProvince,
                     ),
                   ],
                   const SizedBox(height: 16),
