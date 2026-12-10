@@ -11,6 +11,7 @@ import 'package:meal_planner/core/widgets/overflow_marquee_text.dart';
 import 'package:meal_planner/core/widgets/recipe_card_network_photo.dart';
 import 'package:meal_planner/core/widgets/skeleton.dart';
 import 'package:meal_planner/features/onboarding/presentation/onboarding_targets.dart';
+import 'package:meal_planner/features/profile/domain/cooking_preferences.dart';
 import 'package:meal_planner/features/profile/presentation/profile_provider.dart';
 import 'package:meal_planner/features/recipes/data/recipe_assistant_repository.dart';
 import 'package:meal_planner/features/recipes/data/recipe_translation_repository.dart';
@@ -18,6 +19,7 @@ import 'package:meal_planner/features/recipes/presentation/list_title_translatio
 import 'package:meal_planner/features/recipes/presentation/recipe_provider.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_assistant_prompt_sheet.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_creation_options_sheet.dart';
+import 'package:meal_planner/features/recipes/presentation/widgets/recipe_photo_import_sheet.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_tag_filter_bar.dart';
 import 'package:meal_planner/features/social/presentation/widgets/social_sort_label.dart';
 
@@ -49,21 +51,76 @@ class _RecipeListScreenState extends ConsumerState<RecipeListScreen> {
   }
 
   Future<void> _openCreateRecipeOptions() async {
-    final choice = await showRecipeCreationOptionsSheet(context);
-    if (!mounted || choice == null) return;
+    final method = await showRecipeCreationOptionsSheet(context);
+    if (!mounted || method == null) return;
 
-    if (choice == 'manual') {
-      context.push('/home/recipes/new');
-      return;
+    switch (method) {
+      case RecipeCreationMethod.manual:
+        context.push('/home/recipes/new');
+      case RecipeCreationMethod.dictate:
+        await _createWithAssistant();
+      case RecipeCreationMethod.photo:
+        await _createFromPhoto();
     }
+  }
 
+  void _showAssistantError(Object error) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          resolveRecipeAssistantError(
+            error.toString().replaceFirst('Exception: ', ''),
+            context.l10n,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Family recipes are transcribed as written: no allergen or preference
+  /// adaptation, so the original is preserved.
+  Future<void> _createFromPhoto() async {
+    final photo = await showRecipePhotoImportSheet(context);
+    if (!mounted || photo == null) return;
+
+    final input = RecipeAssistantPromptInput(
+      prompt: photo.note,
+      images: photo.images,
+      transcribe: true,
+    );
+    try {
+      final result = await runWithRecipeAssistantBlockingOverlay(
+        context: context,
+        message: context.l10n.photoImportBlocking,
+        task: () =>
+            ref.read(recipeAssistantRepositoryProvider).generateRecipe(input),
+      );
+      result.formData.origin = photo.origin;
+      ref
+          .read(recipeAssistantDraftProvider.notifier)
+          .state = RecipeAssistantDraft(
+        formData: result.formData,
+        sourceLang: result.sourceLang,
+      );
+      if (!mounted) return;
+      context.push('/home/recipes/new');
+    } catch (error) {
+      if (!mounted) return;
+      _showAssistantError(error);
+    }
+  }
+
+  Future<void> _createWithAssistant() async {
     final input = await showRecipeAssistantPromptSheet(context);
     if (!mounted || input == null) return;
 
     List<String> userAllergens;
+    CookingPreferences cookingPreferences;
     try {
       final profile = await ref.read(profileProvider.future);
       userAllergens = profile?.allergens ?? const <String>[];
+      cookingPreferences =
+          profile?.cookingPreferences ?? const CookingPreferences();
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -77,6 +134,7 @@ class _RecipeListScreenState extends ConsumerState<RecipeListScreen> {
       prompt: input.prompt,
       images: input.images,
       userAllergens: userAllergens,
+      cookingPreferences: cookingPreferences,
     );
 
     try {
@@ -117,16 +175,7 @@ class _RecipeListScreenState extends ConsumerState<RecipeListScreen> {
       await _showAllergenConflictDialog(keys);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            resolveRecipeAssistantError(
-              error.toString().replaceFirst('Exception: ', ''),
-              context.l10n,
-            ),
-          ),
-        ),
-      );
+      _showAssistantError(error);
     }
   }
 

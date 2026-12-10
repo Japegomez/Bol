@@ -1,6 +1,7 @@
 import 'package:image_picker/image_picker.dart';
 import 'package:meal_planner/core/locale/localized_data.dart';
 import 'package:meal_planner/features/recipes/domain/unit_mappings.dart';
+import 'package:meal_planner/features/regions/domain/spain_regions.dart';
 
 int _formItemKeyCounter = 0;
 String _newFormItemKey(String prefix) => '$prefix-${_formItemKeyCounter++}';
@@ -132,6 +133,7 @@ class RecipeFormData {
     this.isPublic = false,
     this.forkedFromId,
     this.tips = '',
+    this.origin,
   }) : tags = tags ?? [],
        ingredients = ingredients ?? [IngredientFormItem()],
        steps = steps ?? [StepFormItem()],
@@ -151,6 +153,7 @@ class RecipeFormData {
   bool isPublic;
   final String? forkedFromId;
   String tips;
+  RecipeOrigin? origin;
 
   bool get canPublish => forkedFromId == null;
 

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meal_planner/features/profile/domain/cooking_preferences.dart';
 import 'package:meal_planner/features/recipes/data/recipe_assistant_repository.dart';
 
 void main() {
@@ -197,6 +198,37 @@ void main() {
         ),
       );
       expect(body['userAllergens'], ['egg_free', 'gluten_free']);
+    });
+
+    test('omits cookingPreferences when null', () {
+      final body = buildGenerateRecipeBody(
+        const RecipeAssistantPromptInput(prompt: 'pasta'),
+      );
+      expect(body.containsKey('cookingPreferences'), isFalse);
+    });
+
+    test('includes cookingPreferences payload when provided', () {
+      final body = buildGenerateRecipeBody(
+        const RecipeAssistantPromptInput(
+          prompt: 'pasta',
+          cookingPreferences: CookingPreferences(
+            preferredOil: CookingOilKeys.sunflower,
+            fryingOil: CookingOilKeys.sameAsDefault,
+            dietPattern: DietPatternKeys.vegan,
+            dislikedIngredients: ['cilantro'],
+            spiceLevel: SpiceLevelKeys.none,
+            defaultServings: 2,
+          ),
+        ),
+      );
+      expect(body['cookingPreferences'], {
+        'preferredOil': 'sunflower',
+        'fryingOil': 'sunflower',
+        'dietPattern': 'vegan',
+        'dislikedIngredients': ['cilantro'],
+        'spiceLevel': 'none',
+        'defaultServings': 2,
+      });
     });
   });
 

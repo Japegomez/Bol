@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:meal_planner/features/regions/domain/region_recipe_counts.dart';
+import 'package:meal_planner/features/regions/domain/region_selection.dart';
 import 'package:meal_planner/features/social/data/social_repository.dart';
 import 'package:meal_planner/features/social/domain/public_recipe_detail.dart';
 import 'package:meal_planner/features/social/domain/public_recipe_summary.dart';
@@ -12,25 +14,40 @@ class ExploreFilter {
     this.search = '',
     this.tags = const {},
     this.sort = 'recent',
+    this.regions = const RegionSelection(),
   });
 
   final String search;
   final Set<String> tags;
   final String sort;
 
+  /// Region filter applied from the Explore regions screen.
+  final RegionSelection regions;
+
   ExploreFilter copyWith({
     String? search,
     Set<String>? tags,
     bool clearTags = false,
     String? sort,
+    RegionSelection? regions,
+    bool clearRegions = false,
   }) {
     return ExploreFilter(
       search: search ?? this.search,
       tags: clearTags ? {} : (tags ?? this.tags),
       sort: sort ?? this.sort,
+      regions: clearRegions
+          ? const RegionSelection()
+          : (regions ?? this.regions),
     );
   }
 }
+
+final publicRecipeOriginCountsProvider = FutureProvider<RegionRecipeCounts>((
+  ref,
+) {
+  return ref.watch(socialRepositoryProvider).fetchPublicOriginCounts();
+});
 
 final exploreFilterProvider = StateProvider<ExploreFilter>(
   (ref) => const ExploreFilter(),
@@ -97,6 +114,8 @@ class ExploreRecipesNotifier extends Notifier<ExploreRecipesState> {
         search: filter.search,
         tags: filter.tags,
         sort: filter.sort,
+        communities: filter.regions.queryCommunities,
+        provinces: filter.regions.queryProvinces,
         page: 0,
       );
       state = ExploreRecipesState(
@@ -119,6 +138,8 @@ class ExploreRecipesNotifier extends Notifier<ExploreRecipesState> {
         search: filter.search,
         tags: filter.tags,
         sort: filter.sort,
+        communities: filter.regions.queryCommunities,
+        provinces: filter.regions.queryProvinces,
         page: nextPage,
       );
       state = state.copyWith(
@@ -136,6 +157,87 @@ class ExploreRecipesNotifier extends Notifier<ExploreRecipesState> {
 final exploreRecipesProvider =
     NotifierProvider<ExploreRecipesNotifier, ExploreRecipesState>(
       ExploreRecipesNotifier.new,
+    );
+
+final exploreRegionSelectionProvider = StateProvider<RegionSelection>(
+  (ref) => const RegionSelection(),
+);
+
+/// Public recipes from the regions picked on the Explore regions screen.
+/// Stays empty until at least one community is selected.
+class RegionRecipesNotifier extends Notifier<ExploreRecipesState> {
+  SocialRepository get _repo => ref.read(socialRepositoryProvider);
+  int _requestGeneration = 0;
+
+  @override
+  ExploreRecipesState build() {
+    ref.listen(exploreRegionSelectionProvider, (_, _) => reload());
+    if (ref.read(exploreRegionSelectionProvider).isEmpty) {
+      return const ExploreRecipesState(hasMore: false);
+    }
+    Future.microtask(reload);
+    return const ExploreRecipesState(isLoading: true);
+  }
+
+  Future<void> reload() async {
+    final generation = ++_requestGeneration;
+    final selection = ref.read(exploreRegionSelectionProvider);
+    if (selection.isEmpty) {
+      state = const ExploreRecipesState(hasMore: false);
+      return;
+    }
+    state = state.copyWith(
+      isLoading: true,
+      isLoadingMore: false,
+      clearError: true,
+    );
+    try {
+      final recipes = await _repo.fetchPublicRecipes(
+        communities: selection.queryCommunities,
+        provinces: selection.queryProvinces,
+        page: 0,
+      );
+      if (generation != _requestGeneration) return;
+      state = ExploreRecipesState(
+        recipes: recipes,
+        hasMore: recipes.length >= SocialRepository.pageSize,
+        page: 0,
+      );
+    } catch (e) {
+      if (generation != _requestGeneration) return;
+      state = state.copyWith(isLoading: false, error: e.toString());
+    }
+  }
+
+  Future<void> loadMore() async {
+    if (state.isLoading || state.isLoadingMore || !state.hasMore) return;
+    final generation = _requestGeneration;
+    final selection = ref.read(exploreRegionSelectionProvider);
+    state = state.copyWith(isLoadingMore: true, clearError: true);
+    try {
+      final nextPage = state.page + 1;
+      final recipes = await _repo.fetchPublicRecipes(
+        communities: selection.queryCommunities,
+        provinces: selection.queryProvinces,
+        page: nextPage,
+      );
+      if (generation != _requestGeneration) return;
+      state = state.copyWith(
+        recipes: [...state.recipes, ...recipes],
+        page: nextPage,
+        hasMore: recipes.length >= SocialRepository.pageSize,
+        isLoadingMore: false,
+      );
+    } catch (e) {
+      if (generation != _requestGeneration) return;
+      state = state.copyWith(isLoadingMore: false, error: e.toString());
+    }
+  }
+}
+
+final regionRecipesProvider =
+    NotifierProvider<RegionRecipesNotifier, ExploreRecipesState>(
+      RegionRecipesNotifier.new,
     );
 
 final publicRecipeDetailProvider =

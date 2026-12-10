@@ -287,6 +287,62 @@ class LocalCacheStore {
     return row != null ? _rowToSlotItem(row) : null;
   }
 
+  Future<List<SlotItem>> getSlotsByRecipeId(String recipeId) async {
+    if (_db == null) return const [];
+
+    final rows = await (_db.select(
+      _db.localPlanSlots,
+    )..where((s) => s.recipeId.equals(recipeId))).get();
+    return rows.map(_rowToSlotItem).toList();
+  }
+
+  Future<Set<DateTime>> getPlannedDatesInRange({
+    required String firstWeekStart,
+    required String lastWeekStart,
+    required int year,
+    required int month,
+    String? userId,
+    String? householdId,
+  }) async {
+    if (_db == null) return const {};
+
+    final query = _db.select(_db.localWeeklyPlans)
+      ..where((p) => p.weekStart.isBiggerOrEqualValue(firstWeekStart))
+      ..where((p) => p.weekStart.isSmallerOrEqualValue(lastWeekStart));
+
+    if (householdId != null) {
+      query.where((p) => p.householdId.equals(householdId));
+    } else if (userId != null) {
+      query.where((p) => p.userId.equals(userId));
+    }
+
+    final plans = await query.get();
+    if (plans.isEmpty) return const {};
+
+    final weekStartByPlanId = <String, DateTime>{
+      for (final plan in plans) plan.id: DateTime.parse(plan.weekStart),
+    };
+
+    final slotRows = await (_db.select(
+      _db.localPlanSlots,
+    )..where((s) => s.planId.isIn(weekStartByPlanId.keys.toList()))).get();
+
+    final plannedDates = <DateTime>{};
+    for (final slot in slotRows) {
+      final weekStart = weekStartByPlanId[slot.planId];
+      if (weekStart == null) continue;
+      final date = DateTime(
+        weekStart.year,
+        weekStart.month,
+        weekStart.day + (slot.dayOfWeek - 1),
+      );
+      if (date.year == year && date.month == month) {
+        plannedDates.add(date);
+      }
+    }
+    return plannedDates;
+  }
+
   // ── Shopping ───────────────────────────────────────────────────────────────
 
   Future<void> cacheShoppingList(ShoppingList list) async {
@@ -367,7 +423,6 @@ class LocalCacheStore {
         await (_db.select(_db.localShoppingItems)
               ..where((i) => i.shoppingListId.equals(listId))
               ..orderBy([
-                (i) => OrderingTerm.asc(i.isChecked),
                 (i) => OrderingTerm.asc(i.category),
                 (i) => OrderingTerm.asc(i.name),
               ]))
@@ -919,6 +974,9 @@ class LocalCacheStore {
       updatedAt: recipe.updatedAt,
       tips: Value(recipe.tips),
       forkedFromId: Value(forkedFromId),
+      originCommunity: Value(recipe.originCommunity),
+      originProvince: Value(recipe.originProvince),
+      originLocality: Value(recipe.originLocality),
     );
   }
 
@@ -938,6 +996,9 @@ class LocalCacheStore {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       tips: row.tips,
+      originCommunity: row.originCommunity,
+      originProvince: row.originProvince,
+      originLocality: row.originLocality,
     );
   }
 

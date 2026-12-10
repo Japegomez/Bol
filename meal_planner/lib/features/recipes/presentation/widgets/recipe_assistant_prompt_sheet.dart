@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:meal_planner/core/locale/l10n_extension.dart';
 import 'package:meal_planner/core/offline/can_edit_offline_provider.dart';
 import 'package:meal_planner/features/recipes/data/recipe_assistant_repository.dart';
@@ -103,12 +102,9 @@ class _RecipeAssistantPromptSheetState
     extends ConsumerState<_RecipeAssistantPromptSheet> {
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
-  final _picker = ImagePicker();
   final _speech = SpeechToText();
 
-  final List<RecipeAssistantImageInput> _images = [];
   String? _error;
-  bool _pickingImage = false;
 
   bool _speechReady = false;
   bool _speechUnavailable = false;
@@ -133,12 +129,7 @@ class _RecipeAssistantPromptSheetState
     super.dispose();
   }
 
-  bool get _canSubmit {
-    final hasText = _controller.text.trim().isNotEmpty;
-    return hasText || _images.isNotEmpty;
-  }
-
-  bool get _canAddImage => _images.length < maxRecipeAssistantImages;
+  bool get _canSubmit => _controller.text.trim().isNotEmpty;
 
   Future<bool> _ensureSpeechReady() async {
     if (_speechReady) return true;
@@ -254,7 +245,7 @@ class _RecipeAssistantPromptSheetState
   }
 
   Future<void> _toggleDictation() async {
-    if (_pickingImage || _dictationStarting) return;
+    if (_dictationStarting) return;
 
     if (_listening) {
       await _speech.stop();
@@ -297,96 +288,6 @@ class _RecipeAssistantPromptSheetState
     }
   }
 
-  Future<void> _pickImage(ImageSource source) async {
-    if (_pickingImage || !_canAddImage) return;
-    if (_listening) {
-      await _speech.stop();
-      if (mounted) setState(() => _listening = false);
-    }
-
-    setState(() {
-      _pickingImage = true;
-      _error = null;
-    });
-
-    try {
-      final remaining = maxRecipeAssistantImages - _images.length;
-      final files = <XFile>[];
-      if (source == ImageSource.gallery && remaining > 1) {
-        files.addAll(
-          await _picker.pickMultiImage(
-            maxWidth: 1280,
-            imageQuality: 70,
-            limit: remaining,
-          ),
-        );
-      } else {
-        final file = await _picker.pickImage(
-          source: source,
-          maxWidth: 1280,
-          imageQuality: 70,
-        );
-        if (file != null) files.add(file);
-      }
-      if (files.isEmpty || !mounted) return;
-
-      await _addImageFiles(files);
-    } on Object {
-      if (!mounted) return;
-      setState(() => _error = context.l10n.recipeAssistantInvalidImage);
-    } finally {
-      if (mounted) setState(() => _pickingImage = false);
-    }
-  }
-
-  Future<void> _addImageFiles(List<XFile> files) async {
-    final remaining = maxRecipeAssistantImages - _images.length;
-    final toAdd = files.take(remaining);
-    String? error;
-    final added = <RecipeAssistantImageInput>[];
-
-    for (final file in toAdd) {
-      final Uint8List bytes;
-      try {
-        bytes = await file.readAsBytes();
-      } on Object {
-        if (!mounted) return;
-        error = context.l10n.recipeAssistantInvalidImage;
-        continue;
-      }
-      if (!mounted) return;
-
-      if (bytes.isEmpty) {
-        error = context.l10n.recipeAssistantInvalidImage;
-        continue;
-      }
-      if (bytes.length > maxRecipeAssistantImageBytes) {
-        error = context.l10n.recipeAssistantImageTooLarge;
-        continue;
-      }
-
-      added.add(
-        RecipeAssistantImageInput(
-          bytes: bytes,
-          mimeType: _mimeTypeForBytes(bytes),
-        ),
-      );
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _images.addAll(added);
-      _error = error;
-    });
-  }
-
-  void _removeImageAt(int index) {
-    setState(() {
-      _images.removeAt(index);
-      _error = null;
-    });
-  }
-
   Future<void> _submit() async {
     if (!_canSubmit) return;
     if (_listening) {
@@ -395,10 +296,7 @@ class _RecipeAssistantPromptSheetState
     if (!mounted) return;
     Navigator.pop(
       context,
-      RecipeAssistantPromptInput(
-        prompt: _controller.text.trim(),
-        images: List<RecipeAssistantImageInput>.from(_images),
-      ),
+      RecipeAssistantPromptInput(prompt: _controller.text.trim()),
     );
   }
 
@@ -407,8 +305,7 @@ class _RecipeAssistantPromptSheetState
     final l10n = context.l10n;
     final isOffline = ref.watch(isOfflineProvider);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    final canGenerate =
-        !isOffline && _canSubmit && !_pickingImage && !_listening;
+    final canGenerate = !isOffline && _canSubmit && !_listening;
     final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
@@ -427,6 +324,27 @@ class _RecipeAssistantPromptSheetState
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
+          FilledButton.tonalIcon(
+            onPressed: isOffline || _speechUnavailable || _dictationStarting
+                ? null
+                : () => unawaited(_toggleDictation()),
+            style: _listening
+                ? FilledButton.styleFrom(
+                    backgroundColor: colorScheme.errorContainer,
+                    foregroundColor: colorScheme.onErrorContainer,
+                    minimumSize: const Size.fromHeight(56),
+                  )
+                : FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                  ),
+            icon: Icon(_listening ? Icons.stop_circle_outlined : Icons.mic),
+            label: Text(
+              _listening
+                  ? l10n.recipeAssistantStopDictation
+                  : l10n.recipeAssistantDictate,
+            ),
+          ),
+          const SizedBox(height: 12),
           TextField(
             controller: _controller,
             focusNode: _focusNode,
@@ -442,8 +360,6 @@ class _RecipeAssistantPromptSheetState
             decoration: InputDecoration(
               hintText: _listening
                   ? l10n.recipeAssistantListening
-                  : _images.isNotEmpty
-                  ? l10n.recipeAssistantImagePromptHint
                   : l10n.recipeAssistantPromptHint,
               border: const OutlineInputBorder(),
               errorText: _error,
@@ -452,84 +368,6 @@ class _RecipeAssistantPromptSheetState
               if (!_listening) unawaited(_submit());
             },
           ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              if (_pickingImage) ...[
-                const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 12),
-              ],
-              IconButton.filledTonal(
-                onPressed:
-                    isOffline || _pickingImage || _listening || !_canAddImage
-                    ? null
-                    : () => _pickImage(ImageSource.camera),
-                tooltip: l10n.camera,
-                icon: const Icon(Icons.photo_camera_outlined),
-              ),
-              const SizedBox(width: 4),
-              IconButton.filledTonal(
-                onPressed:
-                    isOffline || _pickingImage || _listening || !_canAddImage
-                    ? null
-                    : () => _pickImage(ImageSource.gallery),
-                tooltip: l10n.choosePhoto,
-                icon: const Icon(Icons.photo_library_outlined),
-              ),
-              const SizedBox(width: 4),
-              IconButton.filledTonal(
-                onPressed:
-                    isOffline ||
-                        _pickingImage ||
-                        _speechUnavailable ||
-                        _dictationStarting
-                    ? null
-                    : () => unawaited(_toggleDictation()),
-                tooltip: _listening
-                    ? l10n.recipeAssistantStopDictation
-                    : l10n.recipeAssistantDictate,
-                style: _listening
-                    ? IconButton.styleFrom(
-                        backgroundColor: colorScheme.errorContainer,
-                        foregroundColor: colorScheme.onErrorContainer,
-                      )
-                    : null,
-                icon: Icon(_listening ? Icons.mic : Icons.mic_none),
-              ),
-            ],
-          ),
-          if (_images.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 80,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _images.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  return _AttachedPhotoThumb(
-                    bytes: _images[index].bytes,
-                    removeTooltip: l10n.remove,
-                    onRemove: isOffline || _listening
-                        ? null
-                        : () => _removeImageAt(index),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              l10n.recipeAssistantSameRecipePhotosHint,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
           if (isOffline) ...[
             const SizedBox(height: 8),
             Text(
@@ -549,94 +387,6 @@ class _RecipeAssistantPromptSheetState
       ),
     );
   }
-}
-
-class _AttachedPhotoThumb extends StatelessWidget {
-  const _AttachedPhotoThumb({
-    required this.bytes,
-    required this.removeTooltip,
-    required this.onRemove,
-  });
-
-  final Uint8List bytes;
-  final String removeTooltip;
-  final VoidCallback? onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return SizedBox(
-      width: 80,
-      height: 80,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            left: 0,
-            bottom: 0,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.memory(
-                bytes,
-                width: 72,
-                height: 72,
-                fit: BoxFit.cover,
-              ),
-            ),
-          ),
-          Positioned(
-            top: 0,
-            right: 0,
-            child: IconButton(
-              tooltip: removeTooltip,
-              onPressed: onRemove,
-              visualDensity: VisualDensity.compact,
-              style: IconButton.styleFrom(
-                backgroundColor: colorScheme.surface.withValues(alpha: 0.92),
-                foregroundColor: colorScheme.onSurface,
-                minimumSize: const Size(28, 28),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                padding: EdgeInsets.zero,
-                shape: const CircleBorder(),
-              ),
-              icon: const Icon(Icons.close, size: 16),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-String _mimeTypeForBytes(Uint8List bytes) {
-  if (bytes.length >= 8 &&
-      bytes[0] == 0x89 &&
-      bytes[1] == 0x50 &&
-      bytes[2] == 0x4E &&
-      bytes[3] == 0x47 &&
-      bytes[4] == 0x0D &&
-      bytes[5] == 0x0A &&
-      bytes[6] == 0x1A &&
-      bytes[7] == 0x0A) {
-    return 'image/png';
-  }
-  if (bytes.length >= 12 &&
-      bytes[0] == 0x52 &&
-      bytes[1] == 0x49 &&
-      bytes[2] == 0x46 &&
-      bytes[3] == 0x46 &&
-      bytes[7] == 0x57 &&
-      bytes[8] == 0x45 &&
-      bytes[9] == 0x42 &&
-      bytes[10] == 0x50) {
-    return 'image/webp';
-  }
-  if (bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xD8) {
-    return 'image/jpeg';
-  }
-  // image_picker recompresses to JPEG by default; safe fallback.
-  return 'image/jpeg';
 }
 
 Future<void> generateNutritionWithAssistant({

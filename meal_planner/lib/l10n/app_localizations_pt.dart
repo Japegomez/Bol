@@ -338,6 +338,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String deleteRecipeConfirmPlanned(String title) {
+    return '\"$title\" está no planeador. Ao eliminá-la também será removida do plano e os seus ingredientes da lista de compras. Continuar?';
+  }
+
+  @override
   String get publishRecipeTitle => 'Publicar receita';
 
   @override
@@ -645,6 +650,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get today => 'Hoje';
 
   @override
+  String get plannerMonthPickerTooltip => 'Selecionar mês';
+
+  @override
+  String get plannerPlannedDayLegend => 'Dia com receitas planeadas';
+
+  @override
+  String get previousMonthTooltip => 'Mês anterior';
+
+  @override
+  String get nextMonthTooltip => 'Mês seguinte';
+
+  @override
   String get showRecipeBookTooltip => 'Mostrar livro de receitas';
 
   @override
@@ -725,10 +742,145 @@ class AppLocalizationsPt extends AppLocalizations {
   String get noRecipeExample => 'Sem receita (p. ex. entrega, fora, etc.)';
 
   @override
+  String get cookingPreferencesTitle => 'Preferencias de cocina';
+
+  @override
+  String get cookingPreferencesSubtitle =>
+      'Estas preferências personalizam o assistente de receitas';
+
+  @override
+  String get cookingPreferencesQuizTitle => 'Tus preferencias de cocina';
+
+  @override
+  String get cookingPreferencesQuizSkip => 'Omitir por ahora';
+
+  @override
+  String get cookingPreferencesQuizNext => 'Siguiente';
+
+  @override
+  String get cookingPreferencesQuizFinish => 'Guardar y continuar';
+
+  @override
+  String get cookingPreferencesStepAllergies => 'Alergias e intolerancias';
+
+  @override
+  String get cookingPreferencesStepOils => 'Aceites que usas';
+
+  @override
+  String get cookingPreferencesStepDiet => 'Patrón alimentario';
+
+  @override
+  String get cookingPreferencesStepExtras => 'Preferencias extra';
+
+  @override
+  String get preferredOilLabel => 'Aceite habitual';
+
+  @override
+  String get fryingOilLabel => 'Aceite para freír';
+
+  @override
+  String get sameAsPreferredOil => 'Igual que el habitual';
+
+  @override
+  String get oilEvoo => 'Aceite de oliva virgen extra';
+
+  @override
+  String get oilOlive => 'Aceite de oliva';
+
+  @override
+  String get oilSunflower => 'Aceite de girasol';
+
+  @override
+  String get oilCoconut => 'Aceite de coco';
+
+  @override
+  String get oilSeed => 'Aceite de semillas';
+
+  @override
+  String get oilOther => 'Otro';
+
+  @override
+  String get oilOtherHint => 'p. ej. aceite de sésamo';
+
+  @override
+  String get oilOtherInvalid => 'Introduce un nombre de aceite válido y corto';
+
+  @override
+  String get dietPatternLabel => 'Patrón alimentario';
+
+  @override
+  String get dietOmnivore => 'Omnívoro';
+
+  @override
+  String get dietVegetarian => 'Vegetariano';
+
+  @override
+  String get dietVegan => 'Vegano';
+
+  @override
+  String get dietPescatarian => 'Pescetariano';
+
+  @override
+  String get dislikedIngredientsLabel => 'Ingredientes que no te gustan';
+
+  @override
+  String get dislikedIngredientsHint =>
+      'Añade ingredientes a evitar (no son alergias)';
+
+  @override
+  String get dislikedIngredientAdd => 'Añadir ingrediente';
+
+  @override
+  String get dislikedIngredientDialogTitle => 'Ingrediente a evitar';
+
+  @override
+  String get dislikedIngredientInvalid =>
+      'Introduce un nombre de ingrediente corto';
+
+  @override
+  String get dislikedIngredientLimitReached =>
+      'Puedes añadir hasta 20 ingredientes';
+
+  @override
+  String get spiceLevelLabel => 'Nivel de picante';
+
+  @override
+  String get spiceNone => 'Sin picante';
+
+  @override
+  String get spiceMild => 'Suave';
+
+  @override
+  String get spiceMedium => 'Medio';
+
+  @override
+  String get spiceHot => 'Fuerte';
+
+  @override
+  String get defaultServingsLabel => 'Raciones por defecto';
+
+  @override
   String get clearListTitle => 'Limpar lista';
 
   @override
   String get clearListConfirm => 'Eliminar todos os itens da lista de compras?';
+
+  @override
+  String get clearCheckedTitle => 'Limpar marcados';
+
+  @override
+  String get clearCheckedConfirm =>
+      'Eliminar apenas os itens marcados da lista de compras?';
+
+  @override
+  String get clearCheckedItems => 'Limpar marcados';
+
+  @override
+  String get clearAllItems => 'Limpar tudo';
+
+  @override
+  String get shareListNothingToShare =>
+      'Não há itens não marcados para partilhar';
 
   @override
   String get shoppingListTitle => 'Lista de compras';
@@ -1618,18 +1770,18 @@ class AppLocalizationsPt extends AppLocalizations {
       'Preencha todos os campos da receita';
 
   @override
-  String get createRecipeWithAssistant => 'Criar com assistente de IA';
+  String get createRecipeWithAssistant => 'Ditar ao assistente';
 
   @override
   String get createRecipeWithAssistantSubtitle =>
-      'Descreva o prato e a IA elaborará a ficha';
+      'Descreve o prato em voz alta ou por escrito e o assistente cria a ficha';
 
   @override
   String get recipeAssistantTitle => 'Assistente de receitas';
 
   @override
   String get recipeAssistantDescription =>
-      'Diga-me o que lhe apetece, o que tem no frigorífico, cole uma receita, anexe uma foto ou dite com o microfone.';
+      'Diz-me o que te apetece, o que tens no frigorífico ou cola uma receita. Toca no microfone para ditar.';
 
   @override
   String get recipeAssistantPromptHint =>
@@ -1695,7 +1847,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get recipeAssistantNotConfigured =>
-      'O assistente de IA ainda não está configurado.';
+      'O assistente ainda não está configurado.';
 
   @override
   String get recipeAssistantTimeout =>
@@ -1831,10 +1983,62 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get completeNutritionWithAssistant => 'Completar com IA';
+  String get completeNutritionWithAssistant => 'Completar com o assistente';
 
   @override
-  String get completeTagsWithAssistant => 'Completar com IA';
+  String get completeTagsWithAssistant => 'Completar com o assistente';
+
+  @override
+  String get dictateIngredients => 'Ditar ingredientes';
+
+  @override
+  String get dictateSteps => 'Ditar passos';
+
+  @override
+  String get dictateIngredientsSheetTitle => 'Dite ou cole ingredientes';
+
+  @override
+  String get dictateStepsSheetTitle => 'Dite ou cole passos';
+
+  @override
+  String get dictateIngredientsHint =>
+      'Ex. 4 batatas, 2 ovos, uma pitada de sal…';
+
+  @override
+  String get dictateStepsHint =>
+      'Ex. Descasque as batatas, frite-as, bata os ovos…';
+
+  @override
+  String get dictateConvertWithAssistant => 'Converter com o assistente';
+
+  @override
+  String get dictateReplaceSection => 'Substituir';
+
+  @override
+  String get dictateAppendSection => 'Adicionar';
+
+  @override
+  String get dictateMergeTitle => 'Como aplicar o resultado?';
+
+  @override
+  String get dictateMergeIngredientsMessage =>
+      'Esta receita já tem ingredientes. Substituímos ou adicionamos os novos no final?';
+
+  @override
+  String get dictateMergeStepsMessage =>
+      'Esta receita já tem passos. Substituímos ou adicionamos os novos no final?';
+
+  @override
+  String get dictateBlockingIngredients => 'A converter ingredientes…';
+
+  @override
+  String get dictateBlockingSteps => 'A converter passos…';
+
+  @override
+  String get dictateMicTooltip => 'Ditar';
+
+  @override
+  String get dictateStopMicTooltip => 'Parar ditado';
 
   @override
   String get recipeAssistantNutritionSaved => 'Ficha nutricional completada';
@@ -1911,4 +2115,141 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get cookingNotificationChannelDescription =>
       'Sessão de cozinha em andamento';
+
+  @override
+  String get createRecipeHeritageBanner =>
+      'Mantém vivas as receitas de família';
+
+  @override
+  String get createRecipeFromPhoto => 'Resgatar receita de uma foto';
+
+  @override
+  String get createRecipeFromPhotoSubtitle =>
+      'De um caderno, uma ficha ou um recorte: o assistente transcreve-a tal como está';
+
+  @override
+  String get photoImportTitle => 'Resgatar uma receita de família';
+
+  @override
+  String get photoImportDescription =>
+      'Tira uma foto à receita do caderno, da ficha ou do recorte. Vamos transcrevê-la tal como foi escrita, mesmo que seja à mão.';
+
+  @override
+  String get photoImportTakePhoto => 'Tirar foto';
+
+  @override
+  String get photoImportPickPhoto => 'Escolher da galeria';
+
+  @override
+  String photoImportPagesHint(int count) {
+    return 'Se a receita ocupar várias páginas, adiciona até $count fotos.';
+  }
+
+  @override
+  String get photoImportNoteLabel => 'Nota para o assistente (opcional)';
+
+  @override
+  String get photoImportNoteHint => 'Ex.: o «copo» é dos de água';
+
+  @override
+  String get photoImportTranscribe => 'Transcrever receita';
+
+  @override
+  String get photoImportBlocking => 'A ler a receita com carinho…';
+
+  @override
+  String get recipeOriginTitle => 'Origem da receita';
+
+  @override
+  String get recipeOriginEmpty => 'Toca para escolher a região no mapa';
+
+  @override
+  String get recipeOriginPickerTitle => 'De onde é a receita?';
+
+  @override
+  String get recipeOriginPickerHint =>
+      'Toca numa comunidade no mapa ou escolhe-a na lista.';
+
+  @override
+  String get recipeOriginWholeCommunity => 'Toda a comunidade';
+
+  @override
+  String get recipeOriginProvinceLabel => 'Província (opcional)';
+
+  @override
+  String get recipeOriginClear => 'Remover origem';
+
+  @override
+  String get recipeOriginConfirm => 'Usar esta região';
+
+  @override
+  String get spainMapSemantics => 'Mapa de Espanha por comunidades autónomas';
+
+  @override
+  String get exploreRegionsTitle => 'Receitas por região';
+
+  @override
+  String exploreRegionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count receitas com origem',
+      one: '1 receita com origem',
+      zero: 'Ainda não há receitas com origem. Sê o primeiro!',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreRegionsTapHint =>
+      'Toca no mapa ou escolhe comunidades para ver as suas receitas';
+
+  @override
+  String get exploreRegionsShowMap => 'Ver mapa';
+
+  @override
+  String get exploreRegionsHideMap => 'Ocultar mapa';
+
+  @override
+  String get recipeOriginLocalityLabel => 'Vila ou comarca (opcional)';
+
+  @override
+  String get recipeOriginLocalityHint =>
+      'Ex.: La Alberca, Valles Pasiegos, Sierra de Cazorla';
+
+  @override
+  String get exploreRegionsBackToSpain => 'Espanha';
+
+  @override
+  String get exploreRegionsTapProvinceHint =>
+      'Toca numa província para filtrar';
+
+  @override
+  String spainProvinceMapSemantics(String community) {
+    return 'Mapa de províncias de $community';
+  }
+
+  @override
+  String get exploreRegionsFilterChip => 'Selecionar região';
+
+  @override
+  String get exploreRegionsClearFilter => 'Remover filtro';
+
+  @override
+  String get exploreRegionsAddFilter => 'Adicionar filtro';
+
+  @override
+  String get exploreRegionsCommunitiesLabel => 'Comunidades autónomas';
+
+  @override
+  String get exploreRegionsPickCommunities => 'Escolhe uma ou várias';
+
+  @override
+  String get exploreRegionsProvincesLabel => 'Províncias';
+
+  @override
+  String get exploreRegionsAllProvinces => 'Todas as províncias';
+
+  @override
+  String get exploreRegionsNoRecipes => 'Ainda não há receitas daqui';
 }

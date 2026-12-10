@@ -17,6 +17,8 @@ import 'package:meal_planner/features/recipes/domain/recipe_form_data.dart';
 import 'package:meal_planner/features/recipes/presentation/recipe_provider.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/ingredient_row.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_assistant_prompt_sheet.dart';
+import 'package:meal_planner/features/recipes/presentation/widgets/recipe_dictate_sheet.dart';
+import 'package:meal_planner/features/regions/presentation/recipe_origin_picker.dart';
 import 'package:meal_planner/l10n/app_localizations.dart';
 
 String _resolveFormError(String error, AppLocalizations l10n) {
@@ -165,6 +167,10 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
     notifier.setData(_data!);
     final id = await notifier.save();
     if (!mounted || id == null) return;
+    if (widget.recipeId != null && context.canPop()) {
+      context.pop();
+      return;
+    }
     context.go('/home/recipes/$id');
   }
 
@@ -287,6 +293,85 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
         setState(() => _isGeneratingTags = false);
       }
     }
+  }
+
+  Future<bool?> _askReplaceOrAppend({required bool forIngredients}) async {
+    final l10n = context.l10n;
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(l10n.dictateMergeTitle),
+          content: Text(
+            forIngredients
+                ? l10n.dictateMergeIngredientsMessage
+                : l10n.dictateMergeStepsMessage,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(l10n.cancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(l10n.dictateAppendSection),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(l10n.dictateReplaceSection),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _dictateIngredients() async {
+    if (_data == null) return;
+    final parsed = await showRecipeDictateIngredientsSheet(context);
+    if (!mounted || parsed == null || parsed.isEmpty) return;
+
+    var replace = true;
+    if (recipeFormSectionHasContent(ingredients: _data!.ingredients)) {
+      final choice = await _askReplaceOrAppend(forIngredients: true);
+      if (!mounted || choice == null) return;
+      replace = choice;
+    }
+
+    final merged = mergeParsedIngredients(
+      current: _data!.ingredients,
+      parsed: parsed,
+      replace: replace,
+    );
+    setState(() {
+      _data!.ingredients
+        ..clear()
+        ..addAll(merged);
+    });
+  }
+
+  Future<void> _dictateSteps() async {
+    if (_data == null) return;
+    final parsed = await showRecipeDictateStepsSheet(context);
+    if (!mounted || parsed == null || parsed.isEmpty) return;
+
+    var replace = true;
+    if (recipeFormSectionHasContent(steps: _data!.steps)) {
+      final choice = await _askReplaceOrAppend(forIngredients: false);
+      if (!mounted || choice == null) return;
+      replace = choice;
+    }
+
+    final merged = mergeParsedSteps(
+      current: _data!.steps,
+      parsed: parsed,
+      replace: replace,
+    );
+    setState(() {
+      _data!.steps
+        ..clear()
+        ..addAll(merged);
+    });
   }
 
   @override
@@ -507,6 +592,13 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 16),
+                        RecipeOriginTile(
+                          origin: data.origin,
+                          enabled: canEdit,
+                          onChanged: (origin) =>
+                              setState(() => data.origin = origin),
+                        ),
                         const SizedBox(height: 24),
                         Text(
                           l10n.tagsSection,
@@ -604,9 +696,20 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
                   SliverPadding(
                     padding: hPad.copyWith(top: 24),
                     sliver: SliverToBoxAdapter(
-                      child: Text(
-                        l10n.ingredientsSection,
-                        style: Theme.of(context).textTheme.titleMedium,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.ingredientsSection,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: canEdit ? _dictateIngredients : null,
+                            icon: const Icon(Icons.mic_none),
+                            label: Text(l10n.dictateIngredients),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -621,9 +724,20 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
                   SliverPadding(
                     padding: hPad.copyWith(top: 24),
                     sliver: SliverToBoxAdapter(
-                      child: Text(
-                        l10n.stepsSection,
-                        style: Theme.of(context).textTheme.titleMedium,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.stepsSection,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: canEdit ? _dictateSteps : null,
+                            icon: const Icon(Icons.mic_none),
+                            label: Text(l10n.dictateSteps),
+                          ),
+                        ],
                       ),
                     ),
                   ),

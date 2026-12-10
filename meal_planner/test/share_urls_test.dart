@@ -9,7 +9,7 @@ void main() {
       );
       expect(
         ShareUrls.appLocationForIncomingUri(uri),
-        '/home/explore/3101fa52-2927-4259-b9f1-9b206acc27bb',
+        '/home/explore/recipe/3101fa52-2927-4259-b9f1-9b206acc27bb',
       );
     });
 
@@ -19,7 +19,7 @@ void main() {
       );
       expect(
         ShareUrls.appLocationForIncomingUri(uri),
-        '/home/explore/3101fa52-2927-4259-b9f1-9b206acc27bb',
+        '/home/explore/recipe/3101fa52-2927-4259-b9f1-9b206acc27bb',
       );
     });
 
@@ -29,7 +29,7 @@ void main() {
       );
       expect(
         ShareUrls.appLocationForIncomingUri(uri),
-        '/home/explore/3101fa52-2927-4259-b9f1-9b206acc27bb',
+        '/home/explore/recipe/3101fa52-2927-4259-b9f1-9b206acc27bb',
       );
     });
 
@@ -48,7 +48,7 @@ void main() {
         ShareUrls.appLocationForIncomingUri(
           Uri.parse('/p/3101fa52-2927-4259-b9f1-9b206acc27bb'),
         ),
-        '/home/explore/3101fa52-2927-4259-b9f1-9b206acc27bb',
+        '/home/explore/recipe/3101fa52-2927-4259-b9f1-9b206acc27bb',
       );
       expect(
         ShareUrls.appLocationForIncomingUri(Uri.parse('/r/abc123')),
@@ -61,7 +61,7 @@ void main() {
         ShareUrls.appLocationForIncomingUri(
           Uri.parse('bol://p/3101fa52-2927-4259-b9f1-9b206acc27bb'),
         ),
-        '/home/explore/3101fa52-2927-4259-b9f1-9b206acc27bb',
+        '/home/explore/recipe/3101fa52-2927-4259-b9f1-9b206acc27bb',
       );
       expect(
         ShareUrls.appLocationForIncomingUri(Uri.parse('bol://r/tok')),

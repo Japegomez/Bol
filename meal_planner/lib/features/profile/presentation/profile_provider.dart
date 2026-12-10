@@ -5,6 +5,7 @@ import 'package:meal_planner/core/supabase/models/profile.dart';
 import 'package:meal_planner/features/auth/domain/auth_state.dart';
 import 'package:meal_planner/features/auth/presentation/auth_provider.dart';
 import 'package:meal_planner/features/profile/data/profile_repository.dart';
+import 'package:meal_planner/features/profile/domain/cooking_preferences.dart';
 
 final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
   return ProfileRepository();
@@ -77,6 +78,117 @@ class ProfileNotifier extends AsyncNotifier<Profile?> {
       );
       return _repository.fetchProfile(userId);
     });
+  }
+
+  Future<void> updateCookingPreferences(
+    CookingPreferences preferences, {
+    bool markOnboardingComplete = false,
+  }) async {
+    final userId = _userId;
+    if (userId == null) return;
+
+    final previous = state.valueOrNull;
+    try {
+      await _repository.updateCookingPreferences(
+        userId: userId,
+        preferences: preferences,
+        markOnboardingComplete: markOnboardingComplete,
+      );
+      final merged = await _fetchAfterCookingPreferencesSave(
+        userId: userId,
+        preferences: preferences,
+        markOnboardingComplete: markOnboardingComplete,
+        previous: previous,
+      );
+      state = AsyncData(merged);
+    } catch (error, stackTrace) {
+      state = previous != null
+          ? AsyncData(previous)
+          : AsyncError(error, stackTrace);
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  /// Saves allergens + cooking prefs without an intermediate profile reload
+  /// that would remount the first-run quiz mid-save.
+  Future<void> saveCookingPreferencesQuiz({
+    required List<String> allergens,
+    required CookingPreferences preferences,
+    required bool markOnboardingComplete,
+  }) async {
+    final userId = _userId;
+    if (userId == null) return;
+
+    final previous = state.valueOrNull;
+    final normalizedAllergens = normalizeAllergenKeys(allergens);
+    try {
+      await _repository.updateAllergens(
+        userId: userId,
+        allergens: normalizedAllergens,
+      );
+      await _repository.updateCookingPreferences(
+        userId: userId,
+        preferences: preferences,
+        markOnboardingComplete: markOnboardingComplete,
+      );
+      final merged = await _fetchAfterCookingPreferencesSave(
+        userId: userId,
+        preferences: preferences,
+        markOnboardingComplete: markOnboardingComplete,
+        allergens: normalizedAllergens,
+        previous: previous,
+      );
+      state = AsyncData(merged);
+    } catch (error, stackTrace) {
+      state = previous != null
+          ? AsyncData(previous)
+          : AsyncError(error, stackTrace);
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  Future<Profile?> _fetchAfterCookingPreferencesSave({
+    required String userId,
+    required CookingPreferences preferences,
+    required bool markOnboardingComplete,
+    List<String>? allergens,
+    Profile? previous,
+  }) async {
+    final completedAt = markOnboardingComplete
+        ? (preferences.preferencesOnboardingCompletedAt ??
+              DateTime.now().toUtc())
+        : preferences.preferencesOnboardingCompletedAt ??
+              previous?.cookingPreferences.preferencesOnboardingCompletedAt;
+
+    final savedPreferences = preferences.copyWith(
+      preferencesOnboardingCompletedAt: completedAt,
+    );
+
+    try {
+      final fetched = await _repository.fetchProfile(userId);
+      if (fetched == null) {
+        return previous?.copyWith(
+          allergens: allergens ?? previous.allergens,
+          cookingPreferences: savedPreferences,
+        );
+      }
+      // Prefer the just-saved values so a stale/default RPC payload cannot
+      // wipe the editor after a successful update.
+      return fetched.copyWith(
+        allergens: allergens ?? fetched.allergens,
+        cookingPreferences: savedPreferences.copyWith(
+          preferencesOnboardingCompletedAt:
+              fetched.cookingPreferences.preferencesOnboardingCompletedAt ??
+              savedPreferences.preferencesOnboardingCompletedAt,
+        ),
+      );
+    } catch (_) {
+      if (previous == null) rethrow;
+      return previous.copyWith(
+        allergens: allergens ?? previous.allergens,
+        cookingPreferences: savedPreferences,
+      );
+    }
   }
 
   Future<void> refresh() async {

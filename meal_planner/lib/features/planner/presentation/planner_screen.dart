@@ -12,6 +12,7 @@ import 'package:meal_planner/features/planner/domain/slot_item.dart';
 import 'package:meal_planner/features/planner/presentation/planner_provider.dart';
 import 'package:meal_planner/features/planner/presentation/planner_share.dart';
 import 'package:meal_planner/features/planner/presentation/widgets/meal_slot.dart';
+import 'package:meal_planner/features/planner/presentation/widgets/planner_month_picker_sheet.dart';
 import 'package:meal_planner/features/planner/presentation/widgets/recipe_palette.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -117,6 +118,20 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
     );
   }
 
+  Future<void> _openMonthPicker() async {
+    final currentWeek = ref.read(currentWeekProvider);
+    final pickedWeekStart = await showPlannerMonthPickerSheet(
+      context: context,
+      selectedWeekStart: currentWeek,
+    );
+    if (!mounted || pickedWeekStart == null) return;
+
+    ref.read(currentWeekProvider.notifier).state = pickedWeekStart;
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final weekStart = ref.watch(currentWeekProvider);
@@ -133,6 +148,11 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
       appBar: AppBar(
         title: Text(l10n.plannerTitle),
         actions: [
+          IconButton(
+            onPressed: _openMonthPicker,
+            icon: const Icon(Icons.calendar_month_outlined),
+            tooltip: l10n.plannerMonthPickerTooltip,
+          ),
           IconButton(
             onPressed: hasMeals ? () => _copyPlan(slots) : null,
             icon: const Icon(Icons.copy_outlined),
@@ -157,7 +177,10 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                   key: OnboardingTargets.keyFor(
                     OnboardingTarget.plannerWeekHeader,
                   ),
-                  child: _WeekNavigationHeader(weekStart: weekStart),
+                  child: _WeekNavigationHeader(
+                    weekStart: weekStart,
+                    onTapCalendar: _openMonthPicker,
+                  ),
                 ),
                 Expanded(
                   child: slotsAsync.when(
@@ -205,9 +228,13 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
 }
 
 class _WeekNavigationHeader extends ConsumerWidget {
-  const _WeekNavigationHeader({required this.weekStart});
+  const _WeekNavigationHeader({
+    required this.weekStart,
+    required this.onTapCalendar,
+  });
 
   final DateTime weekStart;
+  final VoidCallback onTapCalendar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -228,21 +255,52 @@ class _WeekNavigationHeader extends ConsumerWidget {
             },
           ),
           Expanded(
-            child: Column(
-              children: [
-                Text(
-                  formatWeekRange(weekStart, localeName),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                if (isCurrentWeek)
-                  Text(
-                    l10n.thisWeek,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+            child: Tooltip(
+              message: l10n.plannerMonthPickerTooltip,
+              child: InkWell(
+                onTap: onTapCalendar,
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
                   ),
-              ],
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              formatWeekRange(weekStart, localeName),
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.arrow_drop_down,
+                            size: 20,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                      if (isCurrentWeek)
+                        Text(
+                          l10n.thisWeek,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
           IconButton(

@@ -24,7 +24,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -34,6 +34,13 @@ class AppDatabase extends _$AppDatabase {
     onUpgrade: (Migrator m, int from, int to) async {
       if (from < 2) {
         await m.addColumn(pendingOperations, pendingOperations.userId);
+      }
+      if (from < 3) {
+        await m.addColumn(localRecipes, localRecipes.originCommunity);
+        await m.addColumn(localRecipes, localRecipes.originProvince);
+      }
+      if (from < 4) {
+        await m.addColumn(localRecipes, localRecipes.originLocality);
       }
     },
   );

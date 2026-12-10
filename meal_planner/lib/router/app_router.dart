@@ -20,6 +20,7 @@ import 'package:meal_planner/features/household/presentation/join_household_scre
 import 'package:meal_planner/features/planner/presentation/planner_screen.dart';
 import 'package:meal_planner/features/profile/presentation/delete_account_screen.dart';
 import 'package:meal_planner/features/profile/presentation/edit_allergies_screen.dart';
+import 'package:meal_planner/features/profile/presentation/edit_cooking_preferences_screen.dart';
 import 'package:meal_planner/features/profile/presentation/edit_profile_screen.dart';
 import 'package:meal_planner/features/profile/presentation/legal_document_screen.dart';
 import 'package:meal_planner/features/profile/presentation/profile_provider.dart';
@@ -30,6 +31,7 @@ import 'package:meal_planner/features/recipes/presentation/recipe_form_screen.da
 import 'package:meal_planner/features/recipes/presentation/recipe_list_screen.dart';
 import 'package:meal_planner/features/recipes/presentation/share_private_link_screen.dart';
 import 'package:meal_planner/features/shopping/presentation/shopping_list_screen.dart';
+import 'package:meal_planner/features/social/presentation/explore_regions_screen.dart';
 import 'package:meal_planner/features/social/presentation/explore_screen.dart';
 import 'package:meal_planner/features/social/presentation/feed_screen.dart';
 import 'package:meal_planner/features/social/presentation/public_screens.dart';
@@ -159,7 +161,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/p/:id',
-        redirect: (_, state) => '/home/explore/${state.pathParameters['id']}',
+        redirect: (_, state) =>
+            '/home/explore/recipe/${state.pathParameters['id']}',
       ),
       GoRoute(
         path: '/r/:token',
@@ -207,16 +210,35 @@ final routerProvider = Provider<GoRouter>((ref) {
                 routes: [
                   GoRoute(path: 'feed', builder: (_, _) => const FeedScreen()),
                   GoRoute(
+                    path: 'regions',
+                    builder: (_, _) => const ExploreRegionsScreen(),
+                  ),
+                  GoRoute(
                     path: 'user/:userId',
                     builder: (_, state) => PublicProfileScreen(
                       userId: state.pathParameters['userId']!,
                     ),
                   ),
                   GoRoute(
-                    path: ':id',
+                    path: 'recipe/:id',
                     builder: (_, state) => PublicRecipeDetailScreen(
                       recipeId: state.pathParameters['id']!,
                     ),
+                  ),
+                  // Legacy share / deep links: /home/explore/<uuid>
+                  GoRoute(
+                    path: ':id',
+                    redirect: (_, state) {
+                      final id = state.pathParameters['id']!;
+                      final uuid = RegExp(
+                        r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-'
+                        r'[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+                      );
+                      if (uuid.hasMatch(id)) {
+                        return '/home/explore/recipe/$id';
+                      }
+                      return '/home/explore';
+                    },
                   ),
                 ],
               ),
@@ -292,6 +314,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'allergies',
                     builder: (_, _) => const EditAllergiesScreen(),
+                  ),
+                  GoRoute(
+                    path: 'cooking-preferences',
+                    builder: (_, _) => const EditCookingPreferencesScreen(),
                   ),
                   GoRoute(
                     path: 'household',

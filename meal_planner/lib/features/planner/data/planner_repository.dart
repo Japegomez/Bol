@@ -9,8 +9,43 @@ import 'package:meal_planner/core/supabase/models/shopping_item.dart';
 import 'package:meal_planner/core/supabase/models/shopping_list.dart';
 import 'package:meal_planner/core/supabase/models/weekly_plan.dart';
 import 'package:meal_planner/core/supabase/supabase_client.dart';
+import 'package:meal_planner/core/utils/date_utils.dart';
 import 'package:meal_planner/features/planner/domain/ingredient_scaling.dart';
 import 'package:meal_planner/features/planner/domain/slot_item.dart';
+
+/// Extracts normalized local dates inside [year]/[month] from PostgREST
+/// `weekly_plans(..., plan_slots(day_of_week))` rows.
+Set<DateTime> extractPlannedDatesFromPlanRows(
+  List<Map<String, dynamic>> rows, {
+  required int year,
+  required int month,
+}) {
+  final planned = <DateTime>{};
+  for (final row in rows) {
+    final weekStartRaw = row[WeeklyPlan.c_weekStart]?.toString();
+    if (weekStartRaw == null || weekStartRaw.isEmpty) continue;
+    final parsed = DateTime.tryParse(weekStartRaw);
+    if (parsed == null) continue;
+    final weekStart = DateTime(parsed.year, parsed.month, parsed.day);
+
+    final slotsRaw = row[PlanSlot.table_name];
+    if (slotsRaw is! List) continue;
+    for (final slotEntry in slotsRaw) {
+      if (slotEntry is! Map) continue;
+      final dayRaw = slotEntry[PlanSlot.c_dayOfWeek];
+      final dayOfWeek = dayRaw is int
+          ? dayRaw
+          : int.tryParse(dayRaw?.toString() ?? '');
+      if (dayOfWeek == null || dayOfWeek < 1 || dayOfWeek > 7) continue;
+
+      final date = plannerDayDate(weekStart, dayOfWeek);
+      if (date.year == year && date.month == month) {
+        planned.add(date);
+      }
+    }
+  }
+  return planned;
+}
 
 class PlannerRepository {
   PlannerRepository(this._cache);
@@ -92,6 +127,58 @@ class PlannerRepository {
       }
     }
     return _cache.getSlotsForPlan(planId);
+  }
+
+  /// Returns all calendar dates in [year]/[month] that have at least one
+  /// planned meal slot (for the user or active household).
+  Future<Set<DateTime>> getPlannedDatesForMonth({
+    required int year,
+    required int month,
+    required String userId,
+    String? householdId,
+  }) async {
+    final firstDay = DateTime(year, month, 1);
+    final lastDay = DateTime(year, month + 1, 0);
+    final firstWeekStartStr = _formatDate(startOfIsoWeek(firstDay));
+    final lastWeekStartStr = _formatDate(startOfIsoWeek(lastDay));
+
+    if (await NetworkStatus.isOnline) {
+      try {
+        final query = supabase
+            .from(WeeklyPlan.table_name)
+            .select(
+              '${WeeklyPlan.c_weekStart}, ${PlanSlot.table_name}(${PlanSlot.c_dayOfWeek})',
+            )
+            .gte(WeeklyPlan.c_weekStart, firstWeekStartStr)
+            .lte(WeeklyPlan.c_weekStart, lastWeekStartStr);
+
+        final data = householdId != null
+            ? await query.eq(WeeklyPlan.c_householdId, householdId)
+            : await query.eq(WeeklyPlan.c_userId, userId);
+
+        final rows = (data as List).cast<Map<String, dynamic>>();
+        return extractPlannedDatesFromPlanRows(rows, year: year, month: month);
+      } catch (error) {
+        if (!shouldFallbackToCache(error)) rethrow;
+        return _cache.getPlannedDatesInRange(
+          firstWeekStart: firstWeekStartStr,
+          lastWeekStart: lastWeekStartStr,
+          year: year,
+          month: month,
+          userId: householdId == null ? userId : null,
+          householdId: householdId,
+        );
+      }
+    }
+
+    return _cache.getPlannedDatesInRange(
+      firstWeekStart: firstWeekStartStr,
+      lastWeekStart: lastWeekStartStr,
+      year: year,
+      month: month,
+      userId: householdId == null ? userId : null,
+      householdId: householdId,
+    );
   }
 
   Future<List<SlotItem>> _fetchSlotsRemote(String planId) async {
@@ -333,6 +420,48 @@ class PlannerRepository {
     }
 
     await _removeSlotOffline(slotId, householdId: householdId);
+  }
+
+  /// How many planner slots currently reference [recipeId] (all weeks).
+  Future<int> countSlotsForRecipe(String recipeId) async {
+    final slots = await _slotIdsForRecipe(recipeId);
+    return slots.length;
+  }
+
+  /// Removes every planner slot for [recipeId], syncing the shopping list.
+  Future<void> removeSlotsForRecipe(
+    String recipeId, {
+    String? householdId,
+  }) async {
+    final slotIds = await _slotIdsForRecipe(recipeId);
+    for (final slotId in slotIds) {
+      await removeSlot(slotId, householdId: householdId);
+    }
+  }
+
+  Future<List<String>> _slotIdsForRecipe(String recipeId) async {
+    if (await NetworkStatus.isOnline) {
+      try {
+        final data = await supabase
+            .from(PlanSlot.table_name)
+            .select(PlanSlot.c_id)
+            .eq(PlanSlot.c_recipeId, recipeId);
+        final remoteIds = (data as List)
+            .map((row) => (row as Map)[PlanSlot.c_id]?.toString())
+            .whereType<String>()
+            .toList();
+        final localIds = (await _cache.getSlotsByRecipeId(
+          recipeId,
+        )).map((item) => item.slot.id);
+        return {...remoteIds, ...localIds}.toList();
+      } catch (error) {
+        if (!shouldFallbackToCache(error)) rethrow;
+      }
+    }
+
+    return (await _cache.getSlotsByRecipeId(
+      recipeId,
+    )).map((item) => item.slot.id).toList();
   }
 
   Future<void> removeSlotRemote(String slotId) async {

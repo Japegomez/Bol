@@ -32,7 +32,7 @@ class PublicRecipeCard extends ConsumerWidget {
       clipBehavior: Clip.antiAlias,
       margin: const EdgeInsets.only(bottom: 12),
       child: InkWell(
-        onTap: () => context.push('/home/explore/${recipe.id}'),
+        onTap: () => context.push('/home/explore/recipe/${recipe.id}'),
         child: RecipeCardRow(
           photo: RecipeCardNetworkPhoto(photoUrl: photoUrlAsync),
           content: Padding(
@@ -68,6 +68,23 @@ class PublicRecipeCard extends ConsumerWidget {
                         ),
                       ),
                     ),
+                    if (recipe.origin case final origin?) ...[
+                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.place_outlined,
+                        size: 14,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 2),
+                      Flexible(
+                        child: Text(
+                          origin.shortName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 4),

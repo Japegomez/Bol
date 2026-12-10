@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meal_planner/core/locale/localized_data.dart';
 import 'package:meal_planner/core/offline/network_status.dart';
 import 'package:meal_planner/core/supabase/supabase_client.dart';
+import 'package:meal_planner/features/profile/domain/cooking_preferences.dart';
 import 'package:meal_planner/features/recipes/domain/recipe_assistant_mapper.dart';
 import 'package:meal_planner/features/recipes/domain/recipe_form_data.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -27,6 +28,11 @@ const recipeAssistantAllergenConflictKey = 'recipeAssistantAllergenConflict';
 
 /// Maximum characters allowed in the recipe assistant prompt.
 const maxRecipeAssistantPromptLength = 3000;
+
+/// Maximum characters allowed when dictating ingredients/steps for parsing.
+const maxRecipeDictateTextLength = 3000;
+
+const _parseSectionTimeout = Duration(seconds: 90);
 
 /// Max raw image bytes after client-side pick/compress (~1 MB).
 const maxRecipeAssistantImageBytes = 1024 * 1024;
@@ -58,11 +64,18 @@ class RecipeAssistantPromptInput {
     this.prompt = '',
     this.images = const [],
     this.userAllergens = const [],
+    this.cookingPreferences,
+    this.transcribe = false,
   });
 
   final String prompt;
   final List<RecipeAssistantImageInput> images;
   final List<String> userAllergens;
+  final CookingPreferences? cookingPreferences;
+
+  /// Transcribe the photographed recipe as written (family notebooks, cards)
+  /// instead of adapting it; [prompt] is then only a note for the assistant.
+  final bool transcribe;
 
   bool get hasText => prompt.trim().isNotEmpty;
   bool get hasImage => images.isNotEmpty;
@@ -131,9 +144,14 @@ Map<String, dynamic> buildGenerateRecipeBody(RecipeAssistantPromptInput input) {
   final body = <String, dynamic>{
     'mode': 'generate_recipe',
     'prompt': input.prompt.trim(),
+    if (input.transcribe) 'transcribe': true,
   };
   if (input.userAllergens.isNotEmpty) {
     body['userAllergens'] = input.userAllergens;
+  }
+  final cookingPreferences = input.cookingPreferences;
+  if (cookingPreferences != null) {
+    body['cookingPreferences'] = cookingPreferences.toAssistantJson();
   }
   if (input.hasImage) {
     body['images'] = [
@@ -191,6 +209,23 @@ Map<String, dynamic> buildGenerateTagsBody({
     if (trimmedTips.isNotEmpty) 'tips': trimmedTips,
     if (validExistingTags.isNotEmpty) 'existingTags': validExistingTags,
   };
+}
+
+Map<String, dynamic> buildParseIngredientsBody(String text) {
+  return {'mode': 'parse_ingredients', 'text': text.trim()};
+}
+
+Map<String, dynamic> buildParseStepsBody(String text) {
+  return {'mode': 'parse_steps', 'text': text.trim()};
+}
+
+String? validateDictateParseText(String text) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty) return recipeAssistantMissingInputKey;
+  if (trimmed.length > maxRecipeDictateTextLength) {
+    return recipeAssistantPromptTooLongKey;
+  }
+  return null;
 }
 
 class RecipeAssistantRepository {
@@ -313,6 +348,46 @@ class RecipeAssistantRepository {
     );
 
     return tagsFromAssistantJson(data['tags']);
+  }
+
+  Future<List<IngredientFormItem>> parseIngredientsFromText(String text) async {
+    await _ensureOnline();
+
+    final validationError = validateDictateParseText(text);
+    if (validationError != null) {
+      throw Exception(validationError);
+    }
+
+    final data = await _invoke(
+      body: buildParseIngredientsBody(text),
+      timeout: _parseSectionTimeout,
+    );
+
+    final ingredients = ingredientsFromAssistantJson(data['ingredients']);
+    if (ingredients.isEmpty) {
+      throw Exception(recipeAssistantFailedKey);
+    }
+    return ingredients;
+  }
+
+  Future<List<StepFormItem>> parseStepsFromText(String text) async {
+    await _ensureOnline();
+
+    final validationError = validateDictateParseText(text);
+    if (validationError != null) {
+      throw Exception(validationError);
+    }
+
+    final data = await _invoke(
+      body: buildParseStepsBody(text),
+      timeout: _parseSectionTimeout,
+    );
+
+    final steps = stepsFromAssistantJson(data['steps']);
+    if (steps.isEmpty) {
+      throw Exception(recipeAssistantFailedKey);
+    }
+    return steps;
   }
 
   /// Invokes the edge function and normalizes both transport and application

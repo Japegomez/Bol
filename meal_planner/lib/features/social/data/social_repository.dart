@@ -8,6 +8,9 @@ import 'package:meal_planner/core/supabase/models/profile.dart';
 import 'package:meal_planner/core/supabase/models/recipe.dart';
 import 'package:meal_planner/core/supabase/models/recipe_step.dart';
 import 'package:meal_planner/core/supabase/supabase_client.dart';
+import 'package:meal_planner/core/utils/safe_image_url.dart';
+import 'package:meal_planner/features/regions/domain/region_recipe_counts.dart';
+import 'package:meal_planner/features/regions/domain/spain_regions.dart';
 import 'package:meal_planner/features/social/domain/public_recipe_detail.dart';
 import 'package:meal_planner/features/social/domain/public_recipe_summary.dart';
 
@@ -27,6 +30,8 @@ class SocialRepository {
     String? search,
     Set<String>? tags,
     String sort = 'recent',
+    Set<String> communities = const {},
+    Set<String> provinces = const {},
     int page = 0,
   }) async {
     final tagList = tags == null || tags.isEmpty ? null : tags.toList();
@@ -38,6 +43,8 @@ class SocialRepository {
         'p_sort': sort,
         'p_limit': pageSize,
         'p_offset': page * pageSize,
+        'p_communities': communities.isEmpty ? null : communities.toList(),
+        'p_provinces': provinces.isEmpty ? null : provinces.toList(),
       },
     );
 
@@ -48,6 +55,15 @@ class SocialRepository {
           ),
         )
         .toList();
+  }
+
+  Future<RegionRecipeCounts> fetchPublicOriginCounts() async {
+    final data = await supabase.rpc<List<dynamic>>(
+      'public_recipe_origin_counts',
+    );
+    return RegionRecipeCounts.fromRows(
+      data.map((row) => Map<String, dynamic>.from(row as Map)),
+    );
   }
 
   Future<Set<String>> fetchPublicTags() async {
@@ -285,6 +301,11 @@ class SocialRepository {
           authorName: usernames[recipe.userId] ?? 'Usuario',
           avgScore: avgScore,
           ratingCount: ratings.length,
+          origin: RecipeOrigin.fromCodes(
+            recipe.originCommunity,
+            recipe.originProvince,
+            locality: recipe.originLocality,
+          ),
         ),
       );
     }
@@ -349,6 +370,11 @@ class SocialRepository {
           authorName: profile.username,
           avgScore: avgScore,
           ratingCount: ratings.length,
+          origin: RecipeOrigin.fromCodes(
+            recipe.originCommunity,
+            recipe.originProvince,
+            locality: recipe.originLocality,
+          ),
         ),
       );
     }
@@ -365,7 +391,7 @@ class SocialRepository {
 
   Future<String?> resolvePhotoUrl(String? photoPath) async {
     if (photoPath == null || photoPath.isEmpty) return null;
-    if (photoPath.startsWith('http')) return photoPath;
+    if (looksLikeAbsoluteUrl(photoPath)) return null;
 
     return supabase.storage
         .from(_photoBucket)
@@ -374,7 +400,9 @@ class SocialRepository {
 
   Future<String?> resolveAvatarUrl(String? avatarPath) async {
     if (avatarPath == null || avatarPath.isEmpty) return null;
-    if (avatarPath.startsWith('http')) return avatarPath;
+    if (looksLikeAbsoluteUrl(avatarPath)) {
+      return allowedExternalAvatarUrl(avatarPath);
+    }
 
     return supabase.storage
         .from(_avatarBucket)

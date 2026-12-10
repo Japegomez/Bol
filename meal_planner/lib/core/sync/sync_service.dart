@@ -395,16 +395,18 @@ class SyncService {
         }
       case PendingOp.update:
         final id = await cache.resolveIdOrSelf(payload['id'] as String);
+        final clearPlanSlot = payload['clearPlanSlot'] as bool? ?? false;
+        final quantity = payload['quantity'] as num?;
         await supabase
             .from(ShoppingItem.table_name)
-            .update(
-              ShoppingItem.update(
-                name: payload['name'] as String,
-                quantity: payload['quantity'] as num?,
-                unit: payload['unit'] as String?,
-                category: payload['category'] as String?,
-              ),
-            )
+            .update({
+              ShoppingItem.c_name: payload['name'] as String,
+              ShoppingItem.c_quantity: quantity?.toString(),
+              ShoppingItem.c_unit: payload['unit'] as String?,
+              ShoppingItem.c_category: payload['category'] as String?,
+              if (clearPlanSlot) ShoppingItem.c_planSlotId: null,
+              if (clearPlanSlot) ShoppingItem.c_ingredientId: null,
+            })
             .eq(ShoppingItem.c_id, id);
       case PendingOp.delete:
         final id = await cache.resolveIdOrSelf(payload['id'] as String);

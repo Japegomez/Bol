@@ -20,6 +20,26 @@ final currentWeekProvider = StateProvider<DateTime>((ref) {
   return startOfIsoWeek(DateTime.now());
 });
 
+/// Calendar dates in a given month (keyed by normalized `DateTime(y, m, 1)`)
+/// that have at least one planned meal slot.
+final plannedDatesForMonthProvider = FutureProvider.autoDispose
+    .family<Set<DateTime>, DateTime>((ref, month) async {
+      final household = ref.watch(currentHouseholdProvider).valueOrNull;
+      final authState = ref.watch(authStateProvider).valueOrNull;
+      if (authState is! AuthAuthenticated) {
+        return const {};
+      }
+
+      return ref
+          .read(plannerRepositoryProvider)
+          .getPlannedDatesForMonth(
+            year: month.year,
+            month: month.month,
+            userId: authState.user.id,
+            householdId: household?.id,
+          );
+    });
+
 /// True while a recipe or assigned meal is being dragged onto the planner.
 final plannerDragActiveProvider = StateProvider<bool>((ref) => false);
 
@@ -162,6 +182,7 @@ class PlanSlotsNotifier extends AsyncNotifier<List<SlotItem>> {
         skipShopping: skipShopping,
       );
       state = AsyncData(await _repository.getSlotsForPlan(plan.id));
+      ref.invalidate(plannedDatesForMonthProvider);
       if (!skipShopping) {
         await ref.read(shoppingItemsProvider.notifier).reload();
       }
@@ -185,9 +206,39 @@ class PlanSlotsNotifier extends AsyncNotifier<List<SlotItem>> {
     try {
       await _repository.removeSlot(slotId, householdId: household?.id);
       state = AsyncData(await _repository.getSlotsForPlan(plan.id));
+      ref.invalidate(plannedDatesForMonthProvider);
       await ref.read(shoppingItemsProvider.notifier).reload();
     } catch (_) {
       state = AsyncData(previous);
+    }
+  }
+
+  Future<int> countSlotsForRecipe(String recipeId) {
+    return _repository.countSlotsForRecipe(recipeId);
+  }
+
+  Future<void> removeSlotsForRecipe(String recipeId) async {
+    final plan = ref.read(weeklyPlanProvider).valueOrNull;
+    final previous = state.valueOrNull ?? const <SlotItem>[];
+    final household = ref.read(currentHouseholdProvider).valueOrNull;
+
+    state = AsyncData(
+      previous.where((item) => item.slot.recipeId != recipeId).toList(),
+    );
+
+    try {
+      await _repository.removeSlotsForRecipe(
+        recipeId,
+        householdId: household?.id,
+      );
+      if (plan != null) {
+        state = AsyncData(await _repository.getSlotsForPlan(plan.id));
+      }
+      ref.invalidate(plannedDatesForMonthProvider);
+      await ref.read(shoppingItemsProvider.notifier).reload();
+    } catch (_) {
+      state = AsyncData(previous);
+      rethrow;
     }
   }
 
@@ -247,6 +298,7 @@ class PlanSlotsNotifier extends AsyncNotifier<List<SlotItem>> {
         destinationIsPast: destinationIsPast,
       );
       state = AsyncData(await _repository.getSlotsForPlan(plan.id));
+      ref.invalidate(plannedDatesForMonthProvider);
       if (sourceIsPast != destinationIsPast) {
         await ref.read(shoppingItemsProvider.notifier).reload();
       }

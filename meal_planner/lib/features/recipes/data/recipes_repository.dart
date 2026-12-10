@@ -15,10 +15,12 @@ import 'package:meal_planner/core/supabase/models/recipe_step.dart';
 import 'package:meal_planner/core/supabase/supabase_client.dart';
 import 'package:meal_planner/core/sync/pending_operation_types.dart';
 import 'package:meal_planner/core/sync/recipe_form_data_codec.dart';
+import 'package:meal_planner/core/utils/safe_image_url.dart';
 import 'package:meal_planner/features/recipes/data/recipe_assistant_repository.dart';
 import 'package:meal_planner/features/recipes/domain/recipe_detail.dart';
 import 'package:meal_planner/features/recipes/domain/recipe_form_data.dart';
 import 'package:meal_planner/features/recipes/domain/unit_mappings.dart';
+import 'package:meal_planner/features/regions/domain/spain_regions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -191,7 +193,7 @@ class RecipesRepository {
 
   Future<String?> resolvePhotoUrl(String? photoPath) async {
     if (photoPath == null || photoPath.isEmpty) return null;
-    if (photoPath.startsWith('http')) return photoPath;
+    if (looksLikeAbsoluteUrl(photoPath)) return null;
     if (!await NetworkStatus.isOnline) return null;
 
     try {
@@ -271,6 +273,9 @@ class RecipesRepository {
             tags: sortedRecipeTags(form.tags),
             isPublic: form.isPublic,
             tips: form.tips.trim().isEmpty ? null : form.tips.trim(),
+            originCommunity: form.origin?.communityCode,
+            originProvince: form.origin?.provinceCode,
+            originLocality: form.origin?.locality,
           ),
           'source_lang': sourceLang,
         })
@@ -528,6 +533,9 @@ class RecipesRepository {
       isPublic: form.canPublish ? form.isPublic : false,
       tips: form.tips.trim().isEmpty ? null : form.tips.trim(),
     );
+    updatePayload[Recipe.c_originCommunity] = form.origin?.communityCode;
+    updatePayload[Recipe.c_originProvince] = form.origin?.provinceCode;
+    updatePayload[Recipe.c_originLocality] = form.origin?.locality;
     if (sourceLang != null) {
       updatePayload['source_lang'] = sourceLang;
     }
@@ -687,6 +695,9 @@ class RecipesRepository {
       createdAt: createdAt ?? now,
       updatedAt: now,
       tips: form.tips.trim().isEmpty ? null : form.tips.trim(),
+      originCommunity: form.origin?.communityCode,
+      originProvince: form.origin?.provinceCode,
+      originLocality: form.origin?.locality,
     );
 
     final ingredients = form.validIngredients
@@ -920,6 +931,11 @@ class RecipesRepository {
       cookTime: recipe.cookTime,
       tags: sortedRecipeTags(recipe.tags),
       tips: recipe.tips ?? '',
+      origin: RecipeOrigin.fromCodes(
+        recipe.originCommunity,
+        recipe.originProvince,
+        locality: recipe.originLocality,
+      ),
       ingredients: detail.ingredients.isEmpty
           ? [IngredientFormItem()]
           : detail.ingredients.map((ingredient) {

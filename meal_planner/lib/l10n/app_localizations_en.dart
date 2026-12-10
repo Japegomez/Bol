@@ -335,6 +335,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String deleteRecipeConfirmPlanned(String title) {
+    return '\"$title\" is in your meal plan. Deleting it will also remove it from the planner and its ingredients from the shopping list. Continue?';
+  }
+
+  @override
   String get publishRecipeTitle => 'Publish recipe';
 
   @override
@@ -639,6 +644,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get today => 'Today';
 
   @override
+  String get plannerMonthPickerTooltip => 'Select month';
+
+  @override
+  String get plannerPlannedDayLegend => 'Day with planned meals';
+
+  @override
+  String get previousMonthTooltip => 'Previous month';
+
+  @override
+  String get nextMonthTooltip => 'Next month';
+
+  @override
   String get showRecipeBookTooltip => 'Show recipe book';
 
   @override
@@ -719,10 +736,143 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noRecipeExample => 'No recipe (e.g. takeout, eating out, etc.)';
 
   @override
+  String get cookingPreferencesTitle => 'Cooking preferences';
+
+  @override
+  String get cookingPreferencesSubtitle =>
+      'These preferences personalize the recipe assistant';
+
+  @override
+  String get cookingPreferencesQuizTitle => 'Your cooking preferences';
+
+  @override
+  String get cookingPreferencesQuizSkip => 'Skip for now';
+
+  @override
+  String get cookingPreferencesQuizNext => 'Next';
+
+  @override
+  String get cookingPreferencesQuizFinish => 'Save and continue';
+
+  @override
+  String get cookingPreferencesStepAllergies => 'Allergies & intolerances';
+
+  @override
+  String get cookingPreferencesStepOils => 'Oils you use';
+
+  @override
+  String get cookingPreferencesStepDiet => 'Diet pattern';
+
+  @override
+  String get cookingPreferencesStepExtras => 'Extra preferences';
+
+  @override
+  String get preferredOilLabel => 'Everyday oil';
+
+  @override
+  String get fryingOilLabel => 'Oil for frying';
+
+  @override
+  String get sameAsPreferredOil => 'Same as everyday oil';
+
+  @override
+  String get oilEvoo => 'Extra virgin olive oil';
+
+  @override
+  String get oilOlive => 'Olive oil';
+
+  @override
+  String get oilSunflower => 'Sunflower oil';
+
+  @override
+  String get oilCoconut => 'Coconut oil';
+
+  @override
+  String get oilSeed => 'Seed oil';
+
+  @override
+  String get oilOther => 'Other';
+
+  @override
+  String get oilOtherHint => 'e.g. sesame oil';
+
+  @override
+  String get oilOtherInvalid => 'Enter a short valid oil name';
+
+  @override
+  String get dietPatternLabel => 'Diet pattern';
+
+  @override
+  String get dietOmnivore => 'Omnivore';
+
+  @override
+  String get dietVegetarian => 'Vegetarian';
+
+  @override
+  String get dietVegan => 'Vegan';
+
+  @override
+  String get dietPescatarian => 'Pescatarian';
+
+  @override
+  String get dislikedIngredientsLabel => 'Ingredients you dislike';
+
+  @override
+  String get dislikedIngredientsHint =>
+      'Add ingredients to avoid (not allergies)';
+
+  @override
+  String get dislikedIngredientAdd => 'Add ingredient';
+
+  @override
+  String get dislikedIngredientDialogTitle => 'Ingredient to avoid';
+
+  @override
+  String get dislikedIngredientInvalid => 'Enter a short ingredient name';
+
+  @override
+  String get dislikedIngredientLimitReached =>
+      'You can add up to 20 disliked ingredients';
+
+  @override
+  String get spiceLevelLabel => 'Spice level';
+
+  @override
+  String get spiceNone => 'No spice';
+
+  @override
+  String get spiceMild => 'Mild';
+
+  @override
+  String get spiceMedium => 'Medium';
+
+  @override
+  String get spiceHot => 'Hot';
+
+  @override
+  String get defaultServingsLabel => 'Default servings';
+
+  @override
   String get clearListTitle => 'Clear list';
 
   @override
   String get clearListConfirm => 'Delete all items from the shopping list?';
+
+  @override
+  String get clearCheckedTitle => 'Clear checked items';
+
+  @override
+  String get clearCheckedConfirm =>
+      'Delete only the checked items from the shopping list?';
+
+  @override
+  String get clearCheckedItems => 'Clear checked';
+
+  @override
+  String get clearAllItems => 'Clear all';
+
+  @override
+  String get shareListNothingToShare => 'There are no unchecked items to share';
 
   @override
   String get shoppingListTitle => 'Shopping list';
@@ -1606,18 +1756,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get createRecipeManualSubtitle => 'Fill in all recipe fields yourself';
 
   @override
-  String get createRecipeWithAssistant => 'Create with AI assistant';
+  String get createRecipeWithAssistant => 'Dictate to the assistant';
 
   @override
   String get createRecipeWithAssistantSubtitle =>
-      'Describe the dish and AI will build the recipe card';
+      'Describe the dish out loud or in writing and the assistant will build the recipe card';
 
   @override
   String get recipeAssistantTitle => 'Recipe assistant';
 
   @override
   String get recipeAssistantDescription =>
-      'Tell me what you\'re craving, what\'s in your fridge, paste a recipe, attach a photo, or dictate with the microphone.';
+      'Tell me what you\'re craving, what\'s in your fridge, or paste a recipe. Tap the microphone to dictate.';
 
   @override
   String get recipeAssistantPromptHint =>
@@ -1683,7 +1833,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recipeAssistantNotConfigured =>
-      'The AI assistant is not configured yet.';
+      'The assistant is not configured yet.';
 
   @override
   String get recipeAssistantTimeout =>
@@ -1818,10 +1968,62 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get completeNutritionWithAssistant => 'Complete with AI';
+  String get completeNutritionWithAssistant => 'Complete with the assistant';
 
   @override
-  String get completeTagsWithAssistant => 'Complete with AI';
+  String get completeTagsWithAssistant => 'Complete with the assistant';
+
+  @override
+  String get dictateIngredients => 'Dictate ingredients';
+
+  @override
+  String get dictateSteps => 'Dictate steps';
+
+  @override
+  String get dictateIngredientsSheetTitle => 'Dictate or paste ingredients';
+
+  @override
+  String get dictateStepsSheetTitle => 'Dictate or paste steps';
+
+  @override
+  String get dictateIngredientsHint =>
+      'E.g. 4 potatoes, 2 eggs, a pinch of salt…';
+
+  @override
+  String get dictateStepsHint =>
+      'E.g. Peel the potatoes, fry them, beat the eggs…';
+
+  @override
+  String get dictateConvertWithAssistant => 'Convert with assistant';
+
+  @override
+  String get dictateReplaceSection => 'Replace';
+
+  @override
+  String get dictateAppendSection => 'Add';
+
+  @override
+  String get dictateMergeTitle => 'How should we apply this?';
+
+  @override
+  String get dictateMergeIngredientsMessage =>
+      'This recipe already has ingredients. Replace them or add the new ones at the end?';
+
+  @override
+  String get dictateMergeStepsMessage =>
+      'This recipe already has steps. Replace them or add the new ones at the end?';
+
+  @override
+  String get dictateBlockingIngredients => 'Converting ingredients…';
+
+  @override
+  String get dictateBlockingSteps => 'Converting steps…';
+
+  @override
+  String get dictateMicTooltip => 'Dictate';
+
+  @override
+  String get dictateStopMicTooltip => 'Stop dictation';
 
   @override
   String get recipeAssistantNutritionSaved => 'Nutrition information completed';
@@ -1898,4 +2100,139 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cookingNotificationChannelDescription =>
       'In-progress cooking session';
+
+  @override
+  String get createRecipeHeritageBanner => 'Keep family recipes alive';
+
+  @override
+  String get createRecipeFromPhoto => 'Rescue a recipe from a photo';
+
+  @override
+  String get createRecipeFromPhotoSubtitle =>
+      'From a notebook, a card or a clipping: the assistant transcribes it as written';
+
+  @override
+  String get photoImportTitle => 'Rescue a family recipe';
+
+  @override
+  String get photoImportDescription =>
+      'Take a photo of the recipe in the notebook, card or clipping. We\'ll transcribe it faithfully, even if it\'s handwritten.';
+
+  @override
+  String get photoImportTakePhoto => 'Take photo';
+
+  @override
+  String get photoImportPickPhoto => 'Choose from gallery';
+
+  @override
+  String photoImportPagesHint(int count) {
+    return 'If the recipe spans several pages, add up to $count photos.';
+  }
+
+  @override
+  String get photoImportNoteLabel => 'Note for the assistant (optional)';
+
+  @override
+  String get photoImportNoteHint => 'E.g.: the \"glass\" is a water glass';
+
+  @override
+  String get photoImportTranscribe => 'Transcribe recipe';
+
+  @override
+  String get photoImportBlocking => 'Reading the recipe carefully…';
+
+  @override
+  String get recipeOriginTitle => 'Recipe origin';
+
+  @override
+  String get recipeOriginEmpty => 'Tap to choose the region on the map';
+
+  @override
+  String get recipeOriginPickerTitle => 'Where is this recipe from?';
+
+  @override
+  String get recipeOriginPickerHint =>
+      'Tap a region on the map or choose it from the list.';
+
+  @override
+  String get recipeOriginWholeCommunity => 'Whole region';
+
+  @override
+  String get recipeOriginProvinceLabel => 'Province (optional)';
+
+  @override
+  String get recipeOriginClear => 'Remove origin';
+
+  @override
+  String get recipeOriginConfirm => 'Use this region';
+
+  @override
+  String get spainMapSemantics => 'Map of Spain by region';
+
+  @override
+  String get exploreRegionsTitle => 'Recipes by region';
+
+  @override
+  String exploreRegionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count recipes with an origin',
+      one: '1 recipe with an origin',
+      zero: 'No recipes with an origin yet. Be the first!',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreRegionsTapHint =>
+      'Tap the map or pick regions to see their recipes';
+
+  @override
+  String get exploreRegionsShowMap => 'Show map';
+
+  @override
+  String get exploreRegionsHideMap => 'Hide map';
+
+  @override
+  String get recipeOriginLocalityLabel => 'Town or area (optional)';
+
+  @override
+  String get recipeOriginLocalityHint =>
+      'E.g.: La Alberca, Valles Pasiegos, Sierra de Cazorla';
+
+  @override
+  String get exploreRegionsBackToSpain => 'Spain';
+
+  @override
+  String get exploreRegionsTapProvinceHint => 'Tap a province to filter';
+
+  @override
+  String spainProvinceMapSemantics(String community) {
+    return 'Map of provinces in $community';
+  }
+
+  @override
+  String get exploreRegionsFilterChip => 'Select region';
+
+  @override
+  String get exploreRegionsClearFilter => 'Clear filter';
+
+  @override
+  String get exploreRegionsAddFilter => 'Add filter';
+
+  @override
+  String get exploreRegionsCommunitiesLabel => 'Regions';
+
+  @override
+  String get exploreRegionsPickCommunities => 'Pick one or more';
+
+  @override
+  String get exploreRegionsProvincesLabel => 'Provinces';
+
+  @override
+  String get exploreRegionsAllProvinces => 'All provinces';
+
+  @override
+  String get exploreRegionsNoRecipes => 'No recipes from here yet';
 }

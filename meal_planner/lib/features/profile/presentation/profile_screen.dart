@@ -228,6 +228,15 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                       const Divider(height: 1),
                       ListTile(
+                        leading: const Icon(Icons.restaurant_outlined),
+                        title: Text(l10n.cookingPreferencesTitle),
+                        subtitle: Text(l10n.cookingPreferencesSubtitle),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () =>
+                            context.push('/home/profile/cooking-preferences'),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
                         key: OnboardingTargets.keyFor(
                           OnboardingTarget.profileHouseholdTile,
                         ),

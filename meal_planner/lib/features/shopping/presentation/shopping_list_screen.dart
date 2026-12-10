@@ -11,16 +11,30 @@ import 'package:meal_planner/features/shopping/presentation/widgets/add_edit_ite
 import 'package:meal_planner/features/shopping/presentation/widgets/shopping_item_tile.dart';
 import 'package:share_plus/share_plus.dart';
 
+enum _ClearListAction { checked, all }
+
 class ShoppingListScreen extends ConsumerWidget {
   const ShoppingListScreen({super.key});
 
-  Future<void> _confirmClearList(BuildContext context, WidgetRef ref) async {
+  Future<void> _confirmClear(
+    BuildContext context,
+    WidgetRef ref, {
+    required _ClearListAction action,
+  }) async {
     final l10n = context.l10n;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l10n.clearListTitle),
-        content: Text(l10n.clearListConfirm),
+        title: Text(
+          action == _ClearListAction.checked
+              ? l10n.clearCheckedTitle
+              : l10n.clearListTitle,
+        ),
+        content: Text(
+          action == _ClearListAction.checked
+              ? l10n.clearCheckedConfirm
+              : l10n.clearListConfirm,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -34,8 +48,13 @@ class ShoppingListScreen extends ConsumerWidget {
       ),
     );
 
-    if (confirmed == true) {
-      await ref.read(shoppingItemsProvider.notifier).clearList();
+    if (confirmed != true) return;
+
+    final notifier = ref.read(shoppingItemsProvider.notifier);
+    if (action == _ClearListAction.checked) {
+      await notifier.clearCheckedItems();
+    } else {
+      await notifier.clearList();
     }
   }
 
@@ -43,9 +62,15 @@ class ShoppingListScreen extends ConsumerWidget {
     BuildContext context,
     List<ShoppingItem> items,
   ) async {
-    if (items.isEmpty) return;
+    final unchecked = items.where((item) => !item.isChecked).toList();
+    if (unchecked.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.shareListNothingToShare)),
+      );
+      return;
+    }
 
-    final grouped = groupShoppingItemsByCategory(items);
+    final grouped = groupShoppingItemsByCategory(unchecked);
     final text = formatShoppingListForShare(context.l10n, grouped);
 
     // iOS (especially iPad) requires an anchor rect for the share sheet.
@@ -85,6 +110,7 @@ class ShoppingListScreen extends ConsumerWidget {
     final items = itemsAsync.valueOrNull ?? const <ShoppingItem>[];
     final grouped = groupShoppingItemsByCategory(items);
     final isEmpty = items.isEmpty;
+    final hasChecked = items.any((item) => item.isChecked);
 
     return Scaffold(
       appBar: AppBar(
@@ -96,12 +122,22 @@ class ShoppingListScreen extends ConsumerWidget {
             icon: const Icon(Icons.share_outlined),
             tooltip: l10n.shareListTooltip,
           ),
-          IconButton(
-            onPressed: isEmpty || !canEdit
-                ? null
-                : () => _confirmClearList(context, ref),
-            icon: const Icon(Icons.delete_sweep_outlined),
+          PopupMenuButton<_ClearListAction>(
+            enabled: !isEmpty && canEdit,
             tooltip: l10n.clearListTooltip,
+            icon: const Icon(Icons.delete_sweep_outlined),
+            onSelected: (action) => _confirmClear(context, ref, action: action),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: _ClearListAction.checked,
+                enabled: hasChecked,
+                child: Text(l10n.clearCheckedItems),
+              ),
+              PopupMenuItem(
+                value: _ClearListAction.all,
+                child: Text(l10n.clearAllItems),
+              ),
+            ],
           ),
         ],
       ),
@@ -163,7 +199,6 @@ class ShoppingListScreen extends ConsumerWidget {
                   ShoppingItemTile(
                     item: item,
                     canEdit: canEdit,
-                    canEditDetails: !_isConsolidated(items, item),
                     onToggle: (checked) => ref
                         .read(shoppingItemsProvider.notifier)
                         .toggleItem(item.id, checked),
@@ -195,14 +230,4 @@ class ShoppingListScreen extends ConsumerWidget {
       ),
     );
   }
-}
-
-bool _isConsolidated(List<ShoppingItem> items, ShoppingItem item) {
-  final key = shoppingItemConsolidationKey(item);
-  if (key == null) return false;
-
-  return items
-          .where((source) => shoppingItemConsolidationKey(source) == key)
-          .length >
-      1;
 }

@@ -27,6 +27,7 @@ import 'package:meal_planner/features/recipes/presentation/widgets/recipe_app_ba
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_assistant_prompt_sheet.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_step_text.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/translation_status_banner.dart';
+import 'package:meal_planner/features/regions/domain/spain_regions.dart';
 import 'package:meal_planner/features/social/presentation/social_provider.dart';
 import 'package:meal_planner/l10n/app_localizations.dart';
 
@@ -89,6 +90,11 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
             steps: detail.steps,
             nutrition: detail.nutrition,
             tips: detail.recipe.tips,
+            origin: RecipeOrigin.fromCodes(
+              detail.recipe.originCommunity,
+              detail.recipe.originProvince,
+              locality: detail.recipe.originLocality,
+            ),
             sourceLang: detail.sourceLang,
             sharedToken: widget.sharedToken,
           ),
@@ -131,6 +137,11 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
             steps: detail.steps,
             nutrition: detail.nutrition,
             tips: detail.recipe.tips,
+            origin: RecipeOrigin.fromCodes(
+              detail.recipe.originCommunity,
+              detail.recipe.originProvince,
+              locality: detail.recipe.originLocality,
+            ),
             sourceLang: state.originalDetail?.sourceLang ?? detail.sourceLang,
             isTranslated: state.isTranslated,
             translationFailed: state.translationFailed,
@@ -164,6 +175,7 @@ class _RecipeDetailBody extends ConsumerStatefulWidget {
     required this.steps,
     required this.nutrition,
     this.tips,
+    this.origin,
     this.sourceLang = 'es',
     this.isTranslated = false,
     this.translationFailed = false,
@@ -187,6 +199,7 @@ class _RecipeDetailBody extends ConsumerStatefulWidget {
   final String? sharedToken;
   final NutritionInfo? nutrition;
   final String? tips;
+  final RecipeOrigin? origin;
   final String sourceLang;
   final bool isTranslated;
   final bool translationFailed;
@@ -379,13 +392,22 @@ class _RecipeDetailBodyState extends ConsumerState<_RecipeDetailBody> {
   }
 
   Future<void> _confirmDelete(BuildContext context) async {
+    final plannedCount = await ref
+        .read(planSlotsProvider.notifier)
+        .countSlotsForRecipe(widget.recipeId);
+    if (!context.mounted) return;
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         final dialogL10n = dialogContext.l10n;
         return AlertDialog(
           title: Text(dialogL10n.deleteRecipeTitle),
-          content: Text(dialogL10n.deleteRecipeConfirm(widget.title)),
+          content: Text(
+            plannedCount > 0
+                ? dialogL10n.deleteRecipeConfirmPlanned(widget.title)
+                : dialogL10n.deleteRecipeConfirm(widget.title),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
@@ -402,6 +424,11 @@ class _RecipeDetailBodyState extends ConsumerState<_RecipeDetailBody> {
 
     if (confirmed != true || !context.mounted) return;
 
+    if (plannedCount > 0) {
+      await ref
+          .read(planSlotsProvider.notifier)
+          .removeSlotsForRecipe(widget.recipeId);
+    }
     await ref.read(recipesRepositoryProvider).deleteRecipe(widget.recipeId);
     ref.invalidate(recipeListProvider);
     ref.invalidate(recipeTagsProvider);
@@ -742,6 +769,11 @@ class _RecipeDetailBodyState extends ConsumerState<_RecipeDetailBody> {
                         _InfoChip(
                           icon: Icons.local_fire_department_outlined,
                           label: l10n.cookTimeMin(widget.cookTime!),
+                        ),
+                      if (widget.origin case final origin?)
+                        _InfoChip(
+                          icon: Icons.place_outlined,
+                          label: origin.displayName,
                         ),
                     ],
                   ),

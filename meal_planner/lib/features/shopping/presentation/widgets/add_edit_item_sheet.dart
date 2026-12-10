@@ -44,8 +44,13 @@ class _AddEditItemSheetState extends State<AddEditItemSheet> {
     super.initState();
     final item = widget.item;
     _nameController = TextEditingController(text: item?.name ?? '');
+    final initialQuantity = item?.quantity;
     _quantityController = TextEditingController(
-      text: item?.quantity?.toString() ?? '',
+      text: initialQuantity == null
+          ? ''
+          : initialQuantity == initialQuantity.roundToDouble()
+          ? initialQuantity.round().toString()
+          : initialQuantity.toString(),
     );
     _customUnitController = TextEditingController();
 
