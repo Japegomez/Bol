@@ -5,7 +5,7 @@ workflows:
     instance_type: mac_mini_m2
     working_directory: meal_planner
     environment:
-      flutter: stable
+      flutter: 3.44.4
       android_signing:
         - meal_planner_keystore
       groups:
@@ -20,13 +20,14 @@ workflows:
         BUILD_NUMBER_OFFSET: 0
         # Cloudflare Turnstile site key (public widget key, not the secret).
         TURNSTILE_SITE_KEY: 0x4AAAAAAEO0v7oX0UQiLyh1
+    # Built from the vX.Y.Z tag that .github/workflows/release.yml creates on
+    # main; the version name comes from the tag (see "Set build version").
     triggering:
       events:
-        - push
-      branch_patterns:
-        - pattern: main
+        - tag
+      tag_patterns:
+        - pattern: "v*"
           include: true
-          source: true
     scripts:
       - name: Verify Flutter project path
         script: |
@@ -52,6 +53,9 @@ workflows:
         script: |
           BUILD_NUMBER_OFFSET="${BUILD_NUMBER_OFFSET:-0}"
           APP_VERSION=$(grep '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//; s/+.*//')
+          # Released builds come from the vX.Y.Z tag created by release.yml; main's
+          # pubspec is not bumped (protected branch), so the tag is the source of truth.
+          if [ -n "$CM_TAG" ]; then APP_VERSION="${CM_TAG#v}"; fi
           WORKFLOW_BASE=$(($BUILD_NUMBER + BUILD_NUMBER_OFFSET))
 
           LATEST_PLAY=""
@@ -123,7 +127,7 @@ workflows:
     integrations:
       app_store_connect: "Codemagic API Key"
     environment:
-      flutter: stable
+      flutter: 3.44.4
       xcode: latest
       cocoapods: default
       groups:
@@ -142,13 +146,14 @@ workflows:
         BUILD_NUMBER_OFFSET: 0
         # Cloudflare Turnstile site key (public widget key, not the secret).
         TURNSTILE_SITE_KEY: 0x4AAAAAAEO0v7oX0UQiLyh1
+    # Built from the vX.Y.Z tag that .github/workflows/release.yml creates on
+    # main; the version name comes from the tag (see "Set build version").
     triggering:
       events:
-        - push
-      branch_patterns:
-        - pattern: main
+        - tag
+      tag_patterns:
+        - pattern: "v*"
           include: true
-          source: true
     scripts:
       - name: Verify Flutter project path
         script: |
@@ -177,6 +182,9 @@ workflows:
         script: |
           BUILD_NUMBER_OFFSET="${BUILD_NUMBER_OFFSET:-0}"
           APP_VERSION=$(grep '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//; s/+.*//')
+          # Released builds come from the vX.Y.Z tag created by release.yml; main's
+          # pubspec is not bumped (protected branch), so the tag is the source of truth.
+          if [ -n "$CM_TAG" ]; then APP_VERSION="${CM_TAG#v}"; fi
           if [ -n "$APP_STORE_APPLE_ID" ] && [ "$APP_STORE_APPLE_ID" != "0" ]; then
             LATEST_IOS=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || true)
             if [ -z "$LATEST_IOS" ] || [ "$LATEST_IOS" = "0" ]; then
