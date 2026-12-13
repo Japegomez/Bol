@@ -2248,4 +2248,29 @@ class AppLocalizationsEu extends AppLocalizations {
 
   @override
   String get exploreRegionsNoRecipes => 'Oraindik ez dago hemengo errezetarik';
+
+  @override
+  String get exploreCategoriesFilterChip => 'Hautatu kategoria';
+
+  @override
+  String get exploreCategoriesTitle => 'Kategoriak';
+
+  @override
+  String get exploreCategoriesApply => 'Aplikatu';
+
+  @override
+  String get exploreCategoriesEmpty =>
+      'Oraindik ez dago kategoriarik erabilgarri';
+
+  @override
+  String get recipeCategoriesSection => 'Kategoriak';
+
+  @override
+  String get mapZoomInTooltip => 'Handiagotu';
+
+  @override
+  String get mapZoomOutTooltip => 'Txikiagotu';
+
+  @override
+  String get mapZoomResetTooltip => 'Berrezarri zooma';
 }

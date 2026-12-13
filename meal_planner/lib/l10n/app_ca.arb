@@ -748,5 +748,13 @@
   "exploreRegionsPickCommunities": "Tria'n una o més",
   "exploreRegionsProvincesLabel": "Províncies",
   "exploreRegionsAllProvinces": "Totes les províncies",
-  "exploreRegionsNoRecipes": "Encara no hi ha receptes d'aquí"
+  "exploreRegionsNoRecipes": "Encara no hi ha receptes d'aquí",
+  "exploreCategoriesFilterChip": "Seleccionar categoria",
+  "exploreCategoriesTitle": "Categories",
+  "exploreCategoriesApply": "Aplicar",
+  "exploreCategoriesEmpty": "Encara no hi ha categories disponibles",
+  "recipeCategoriesSection": "Categories",
+  "mapZoomInTooltip": "Apropar",
+  "mapZoomOutTooltip": "Allunyar",
+  "mapZoomResetTooltip": "Restablir el zoom"
 }

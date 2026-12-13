@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:meal_planner/core/locale/l10n_extension.dart';
-import 'package:meal_planner/core/locale/localized_data.dart';
 import 'package:meal_planner/core/offline/offline_exceptions.dart';
 import 'package:meal_planner/core/offline/supabase_error_utils.dart';
 import 'package:meal_planner/core/supabase/models/nutrition_info.dart';
@@ -17,6 +16,8 @@ import 'package:meal_planner/features/recipes/presentation/recipe_provider.dart'
 import 'package:meal_planner/features/recipes/presentation/recipe_share_provider.dart';
 import 'package:meal_planner/features/recipes/presentation/share_recipe.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_app_bar_title.dart';
+import 'package:meal_planner/features/recipes/presentation/widgets/recipe_categories_dropdown.dart';
+import 'package:meal_planner/features/recipes/presentation/widgets/recipe_metadata_summary.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_step_text.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/translation_status_banner.dart';
 import 'package:meal_planner/features/regions/domain/spain_regions.dart';
@@ -490,40 +491,35 @@ class _PublicRecipeDetailScreenState
                                   onRatingChanged: _rateRecipe,
                                 ),
                         ],
-                        const SizedBox(height: 16),
-                        Wrap(
-                          spacing: 16,
-                          runSpacing: 8,
-                          children: [
-                            if (detail.recipe.prepTime != null)
-                              _InfoChip(
-                                icon: Icons.timer_outlined,
-                                label: l10n.prepTimeMin(
-                                  detail.recipe.prepTime!,
+                        if (detail.recipe.prepTime != null ||
+                            detail.recipe.cookTime != null) ...[
+                          const SizedBox(height: 16),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (detail.recipe.prepTime != null)
+                                RecipeInfoItem(
+                                  icon: Icons.timer_outlined,
+                                  label: l10n.prepTimeMin(
+                                    detail.recipe.prepTime!,
+                                  ),
                                 ),
-                              ),
-                            if (detail.recipe.cookTime != null)
-                              _InfoChip(
-                                icon: Icons.local_fire_department_outlined,
-                                label: l10n.cookTimeMin(
-                                  detail.recipe.cookTime!,
+                              if (detail.recipe.prepTime != null &&
+                                  detail.recipe.cookTime != null)
+                                const SizedBox(height: 6),
+                              if (detail.recipe.cookTime != null)
+                                RecipeInfoItem(
+                                  icon: Icons.local_fire_department_outlined,
+                                  label: l10n.cookTimeMin(
+                                    detail.recipe.cookTime!,
+                                  ),
                                 ),
-                              ),
-                          ],
-                        ),
+                            ],
+                          ),
+                        ],
                         if (detail.recipe.tags.isNotEmpty) ...[
                           const SizedBox(height: 16),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: sortedRecipeTags(detail.recipe.tags)
-                                .map(
-                                  (tag) => Chip(
-                                    label: Text(localizedTagLabel(l10n, tag)),
-                                  ),
-                                )
-                                .toList(),
-                          ),
+                          RecipeCategoriesDropdown(tags: detail.recipe.tags),
                         ],
                         const SizedBox(height: 24),
                         Text(
@@ -643,21 +639,6 @@ class _PublicRecipeDetailScreenState
           return Center(child: Text(l10n.errorWithMessage('$error')));
         },
       ),
-    );
-  }
-}
-
-class _InfoChip extends StatelessWidget {
-  const _InfoChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [Icon(icon, size: 18), const SizedBox(width: 4), Text(label)],
     );
   }
 }

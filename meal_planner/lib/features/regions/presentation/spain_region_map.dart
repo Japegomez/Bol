@@ -79,7 +79,8 @@ String? spainProvinceAt(String communityCode, Offset point) {
 /// Interactive map of Spain's autonomous communities.
 ///
 /// When [counts] is given, communities are shaded by how many recipes they
-/// have and a badge shows the number.
+/// have and a badge shows the number. Supports pinch-to-zoom, panning while
+/// zoomed, and zoom controls.
 class SpainRegionMap extends StatelessWidget {
   const SpainRegionMap({
     super.key,
@@ -99,52 +100,38 @@ class SpainRegionMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    Widget map = AspectRatio(
-      aspectRatio: spainMapWidth / spainMapHeight,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final scale = constraints.maxWidth / spainMapWidth;
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: onCommunityTap == null
-                ? null
-                : (details) {
-                    final code = spainCommunityAt(
-                      details.localPosition / scale,
-                    );
-                    if (code != null) onCommunityTap!(code);
-                  },
-            child: CustomPaint(
-              size: Size(constraints.maxWidth, constraints.maxHeight),
-              painter: _SpainMapPainter(
-                colorScheme: theme.colorScheme,
-                labelStyle: theme.textTheme.labelSmall!,
-                selectedCommunities: {
-                  ...selectedCommunities,
-                  ?selectedCommunity,
+    return _ZoomableMapFrame(
+      maxHeight: maxHeight,
+      semanticsLabel: context.l10n.spainMapSemantics,
+      childBuilder: (context, constraints) {
+        final scale = constraints.maxWidth / spainMapWidth;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: onCommunityTap == null
+              ? null
+              : (details) {
+                  final code = spainCommunityAt(details.localPosition / scale);
+                  if (code != null) onCommunityTap!(code);
                 },
-                counts: counts,
-              ),
+          child: CustomPaint(
+            size: Size(constraints.maxWidth, constraints.maxHeight),
+            painter: _SpainMapPainter(
+              colorScheme: theme.colorScheme,
+              labelStyle: theme.textTheme.labelSmall!,
+              selectedCommunities: {...selectedCommunities, ?selectedCommunity},
+              counts: counts,
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
-    if (maxHeight != null) {
-      map = Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxHeight!),
-          child: map,
-        ),
-      );
-    }
-    return Semantics(label: context.l10n.spainMapSemantics, child: map);
   }
 }
 
 /// Interactive map of a single multi-province community, divided into its
 /// provinces. Keeps the same aspect ratio as [SpainRegionMap] so drilling
-/// down does not shift the surrounding layout.
+/// down does not shift the surrounding layout. Supports pinch-to-zoom,
+/// panning while zoomed, and zoom controls.
 class SpainCommunityProvinceMap extends StatelessWidget {
   const SpainCommunityProvinceMap({
     super.key,
@@ -174,53 +161,236 @@ class SpainCommunityProvinceMap extends StatelessWidget {
       for (final p in community.provinces) p.code: _shortProvinceName(p),
     };
 
+    return _ZoomableMapFrame(
+      maxHeight: maxHeight,
+      semanticsLabel: context.l10n.spainProvinceMapSemantics(community.name),
+      resetKey: communityCode,
+      childBuilder: (context, constraints) {
+        final size = Size(constraints.maxWidth, constraints.maxHeight);
+        final transform = _fitContain(size, data.width, data.height);
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: onProvinceTap == null
+              ? null
+              : (details) {
+                  final local = details.localPosition;
+                  final mapPoint = Offset(
+                    (local.dx - transform.dx) / transform.scale,
+                    (local.dy - transform.dy) / transform.scale,
+                  );
+                  final code = spainProvinceAt(communityCode, mapPoint);
+                  if (code != null) onProvinceTap!(code);
+                },
+          child: CustomPaint(
+            size: size,
+            painter: _CommunityProvinceMapPainter(
+              communityCode: communityCode,
+              data: data,
+              provinceNames: names,
+              colorScheme: theme.colorScheme,
+              labelStyle: theme.textTheme.labelSmall!,
+              selectedProvinces: {...selectedProvinces, ?selectedProvince},
+              counts: counts,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ZoomableMapFrame extends StatefulWidget {
+  const _ZoomableMapFrame({
+    required this.semanticsLabel,
+    required this.childBuilder,
+    this.maxHeight,
+    this.resetKey,
+  });
+
+  final String semanticsLabel;
+  final Widget Function(BuildContext context, BoxConstraints constraints)
+  childBuilder;
+  final double? maxHeight;
+  final Object? resetKey;
+
+  @override
+  State<_ZoomableMapFrame> createState() => _ZoomableMapFrameState();
+}
+
+class _ZoomableMapFrameState extends State<_ZoomableMapFrame> {
+  static const _minScale = 1.0;
+  static const _maxScale = 5.0;
+  static const _zoomStep = 1.5;
+
+  final TransformationController _controller = TransformationController();
+  double _scale = _minScale;
+
+  bool get _isZoomed => _scale > _minScale + 0.01;
+  bool get _canZoomIn => _scale < _maxScale - 0.01;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_handleTransformChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ZoomableMapFrame oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.resetKey != widget.resetKey) {
+      _resetZoom();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_handleTransformChange);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handleTransformChange() {
+    final nextScale = _controller.value.getMaxScaleOnAxis();
+    if ((nextScale - _scale).abs() > 0.01 && mounted) {
+      setState(() => _scale = nextScale);
+    }
+  }
+
+  void _resetZoom() {
+    _controller.value = Matrix4.identity();
+  }
+
+  void _zoomBy(double factor, Size viewportSize) {
+    final currentScale = _controller.value.getMaxScaleOnAxis();
+    final nextScale = (currentScale * factor).clamp(_minScale, _maxScale);
+    if ((nextScale - currentScale).abs() < 0.001) return;
+    if (nextScale <= _minScale + 0.001) {
+      _resetZoom();
+      return;
+    }
+
+    final focal = Offset(viewportSize.width / 2, viewportSize.height / 2);
+    final sceneFocal = _controller.toScene(focal);
+    final minTx = viewportSize.width * (1 - nextScale);
+    final minTy = viewportSize.height * (1 - nextScale);
+    final tx = (focal.dx - sceneFocal.dx * nextScale).clamp(minTx, 0.0);
+    final ty = (focal.dy - sceneFocal.dy * nextScale).clamp(minTy, 0.0);
+
+    _controller.value = Matrix4.identity()
+      ..translateByDouble(tx, ty, 0, 1)
+      ..scaleByDouble(nextScale, nextScale, 1, 1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colorScheme = Theme.of(context).colorScheme;
+
     Widget map = AspectRatio(
       aspectRatio: spainMapWidth / spainMapHeight,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final size = Size(constraints.maxWidth, constraints.maxHeight);
-          final transform = _fitContain(size, data.width, data.height);
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: onProvinceTap == null
-                ? null
-                : (details) {
-                    final local = details.localPosition;
-                    final mapPoint = Offset(
-                      (local.dx - transform.dx) / transform.scale,
-                      (local.dy - transform.dy) / transform.scale,
-                    );
-                    final code = spainProvinceAt(communityCode, mapPoint);
-                    if (code != null) onProvinceTap!(code);
-                  },
-            child: CustomPaint(
-              size: size,
-              painter: _CommunityProvinceMapPainter(
-                communityCode: communityCode,
-                data: data,
-                provinceNames: names,
-                colorScheme: theme.colorScheme,
-                labelStyle: theme.textTheme.labelSmall!,
-                selectedProvinces: {...selectedProvinces, ?selectedProvince},
-                counts: counts,
-              ),
+          final viewportSize = Size(
+            constraints.maxWidth,
+            constraints.maxHeight,
+          );
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: InteractiveViewer(
+                    transformationController: _controller,
+                    minScale: _minScale,
+                    maxScale: _maxScale,
+                    boundaryMargin: EdgeInsets.zero,
+                    clipBehavior: Clip.hardEdge,
+                    panEnabled: _isZoomed,
+                    scaleEnabled: true,
+                    child: widget.childBuilder(context, constraints),
+                  ),
+                ),
+                Positioned(
+                  right: 8,
+                  bottom: 8,
+                  child: Material(
+                    color: colorScheme.surfaceContainerHigh.withValues(
+                      alpha: 0.9,
+                    ),
+                    elevation: 1,
+                    borderRadius: BorderRadius.circular(20),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _MapZoomButton(
+                          key: const ValueKey('map-zoom-in'),
+                          icon: Icons.add,
+                          tooltip: l10n.mapZoomInTooltip,
+                          onPressed: _canZoomIn
+                              ? () => _zoomBy(_zoomStep, viewportSize)
+                              : null,
+                        ),
+                        _MapZoomButton(
+                          key: const ValueKey('map-zoom-out'),
+                          icon: Icons.remove,
+                          tooltip: l10n.mapZoomOutTooltip,
+                          onPressed: _isZoomed
+                              ? () => _zoomBy(1 / _zoomStep, viewportSize)
+                              : null,
+                        ),
+                        if (_isZoomed)
+                          _MapZoomButton(
+                            key: const ValueKey('map-zoom-reset'),
+                            icon: Icons.fit_screen,
+                            tooltip: l10n.mapZoomResetTooltip,
+                            onPressed: _resetZoom,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           );
         },
       ),
     );
-    if (maxHeight != null) {
+
+    if (widget.maxHeight != null) {
       map = Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxHeight!),
+          constraints: BoxConstraints(maxHeight: widget.maxHeight!),
           child: map,
         ),
       );
     }
 
-    return Semantics(
-      label: context.l10n.spainProvinceMapSemantics(community.name),
-      child: map,
+    return Semantics(label: widget.semanticsLabel, child: map);
+  }
+}
+
+class _MapZoomButton extends StatelessWidget {
+  const _MapZoomButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      icon: Icon(icon, size: 18),
+      tooltip: tooltip,
+      onPressed: onPressed,
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+      padding: EdgeInsets.zero,
     );
   }
 }

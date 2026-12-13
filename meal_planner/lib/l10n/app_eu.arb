@@ -748,5 +748,13 @@
   "exploreRegionsPickCommunities": "Aukeratu bat edo gehiago",
   "exploreRegionsProvincesLabel": "Probintziak",
   "exploreRegionsAllProvinces": "Probintzia guztiak",
-  "exploreRegionsNoRecipes": "Oraindik ez dago hemengo errezetarik"
+  "exploreRegionsNoRecipes": "Oraindik ez dago hemengo errezetarik",
+  "exploreCategoriesFilterChip": "Hautatu kategoria",
+  "exploreCategoriesTitle": "Kategoriak",
+  "exploreCategoriesApply": "Aplikatu",
+  "exploreCategoriesEmpty": "Oraindik ez dago kategoriarik erabilgarri",
+  "recipeCategoriesSection": "Kategoriak",
+  "mapZoomInTooltip": "Handiagotu",
+  "mapZoomOutTooltip": "Txikiagotu",
+  "mapZoomResetTooltip": "Berrezarri zooma"
 }

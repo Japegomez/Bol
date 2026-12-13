@@ -2248,4 +2248,28 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get exploreRegionsNoRecipes => 'Aún no hay recetas de aquí';
+
+  @override
+  String get exploreCategoriesFilterChip => 'Seleccionar categoría';
+
+  @override
+  String get exploreCategoriesTitle => 'Categorías';
+
+  @override
+  String get exploreCategoriesApply => 'Aplicar';
+
+  @override
+  String get exploreCategoriesEmpty => 'Aún no hay categorías disponibles';
+
+  @override
+  String get recipeCategoriesSection => 'Categorías';
+
+  @override
+  String get mapZoomInTooltip => 'Acercar';
+
+  @override
+  String get mapZoomOutTooltip => 'Alejar';
+
+  @override
+  String get mapZoomResetTooltip => 'Restablecer zoom';
 }

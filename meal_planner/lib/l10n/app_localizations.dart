@@ -4193,6 +4193,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No recipes from here yet'**
   String get exploreRegionsNoRecipes;
+
+  /// No description provided for @exploreCategoriesFilterChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Select category'**
+  String get exploreCategoriesFilterChip;
+
+  /// No description provided for @exploreCategoriesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get exploreCategoriesTitle;
+
+  /// No description provided for @exploreCategoriesApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get exploreCategoriesApply;
+
+  /// No description provided for @exploreCategoriesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No categories available yet'**
+  String get exploreCategoriesEmpty;
+
+  /// No description provided for @recipeCategoriesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get recipeCategoriesSection;
+
+  /// No description provided for @mapZoomInTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get mapZoomInTooltip;
+
+  /// No description provided for @mapZoomOutTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get mapZoomOutTooltip;
+
+  /// No description provided for @mapZoomResetTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset zoom'**
+  String get mapZoomResetTooltip;
 }
 
 class _AppLocalizationsDelegate

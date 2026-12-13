@@ -753,5 +753,13 @@
   "exploreRegionsPickCommunities": "Elige una o varias",
   "exploreRegionsProvincesLabel": "Provincias",
   "exploreRegionsAllProvinces": "Todas las provincias",
-  "exploreRegionsNoRecipes": "Aún no hay recetas de aquí"
+  "exploreRegionsNoRecipes": "Aún no hay recetas de aquí",
+  "exploreCategoriesFilterChip": "Seleccionar categoría",
+  "exploreCategoriesTitle": "Categorías",
+  "exploreCategoriesApply": "Aplicar",
+  "exploreCategoriesEmpty": "Aún no hay categorías disponibles",
+  "recipeCategoriesSection": "Categorías",
+  "mapZoomInTooltip": "Acercar",
+  "mapZoomOutTooltip": "Alejar",
+  "mapZoomResetTooltip": "Restablecer zoom"
 }
