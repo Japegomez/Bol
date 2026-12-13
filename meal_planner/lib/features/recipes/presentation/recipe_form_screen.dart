@@ -349,6 +349,8 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
         ..showSnackBar(
           SnackBar(
             content: Text(l10n.editRecipeAssistantApplied),
+            duration: const Duration(seconds: 4),
+            persist: false,
             action: SnackBarAction(
               label: l10n.editRecipeAssistantUndo,
               onPressed: () {

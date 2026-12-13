@@ -629,6 +629,53 @@ void main() {
       },
     );
 
+    testWidgets('assistant success snackbar dismisses after a short delay', (
+      tester,
+    ) async {
+      final initialData = RecipeFormData(title: 'Pasta', servings: 2);
+      final fakeRepo = _FakeRecipeAssistantRepository(
+        result: EditedRecipeResult(
+          formData: RecipeFormData(title: 'Pasta al pesto', servings: 2),
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            canEditOfflineProvider.overrideWithValue(true),
+            isOfflineProvider.overrideWithValue(false),
+            profileProvider.overrideWith(_FakeProfileNotifier.new),
+            recipeFormProvider.overrideWith(
+              () => _FakeRecipeFormNotifier(initialData),
+            ),
+            recipeAssistantRepositoryProvider.overrideWithValue(fakeRepo),
+          ],
+          child: const MaterialApp(
+            locale: Locale('es'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: RecipeFormScreen(recipeId: 'r1'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Editar receta con asistente'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Añade pesto');
+      await tester.pump();
+      await tester.tap(find.text('Aplicar cambios'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Receta actualizada con el asistente'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Receta actualizada con el asistente'), findsNothing);
+      expect(find.text('Pasta al pesto'), findsOneWidget);
+    });
+
     testWidgets(
       'keeps sheet open with text preserved when assistant call fails',
       (tester) async {
