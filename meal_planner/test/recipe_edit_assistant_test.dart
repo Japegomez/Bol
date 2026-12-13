@@ -181,6 +181,7 @@ void main() {
           'unit': 'kg',
           'category': 'vegetables',
           'isOptional': false,
+          'isIncluded': true,
           'isToTaste': false,
         },
         {
@@ -189,6 +190,7 @@ void main() {
           'unit': 'rebanada gruesa',
           'category': 'grains',
           'isOptional': false,
+          'isIncluded': true,
           'isToTaste': false,
         },
         {
@@ -197,6 +199,7 @@ void main() {
           'unit': null,
           'category': 'spices',
           'isOptional': true,
+          'isIncluded': true,
           'isToTaste': true,
         },
       ]);
@@ -336,6 +339,60 @@ void main() {
         expect(form.nutrition.fiber, 14);
       },
     );
+
+    test('preserves isIncluded for matching optional ingredients', () {
+      final form = editedRecipeFromAssistantJson(
+        {
+          'title': 'Ensalada',
+          'servings': 2,
+          'prepTime': 5,
+          'cookTime': 0,
+          'tips': null,
+          'origin': null,
+          'tags': <String>[],
+          'ingredients': [
+            {
+              'name': 'Lechuga',
+              'quantity': 1,
+              'unit': 'unidad',
+              'category': 'vegetables',
+              'isOptional': false,
+              'isToTaste': false,
+            },
+            {
+              'name': 'Queso',
+              'quantity': 50,
+              'unit': 'g',
+              'category': 'dairy',
+              'isOptional': true,
+              'isToTaste': false,
+            },
+          ],
+          'steps': [
+            {'description': 'Mezclar', 'isOptional': false},
+          ],
+          'nutrition': {
+            'calories': null,
+            'protein': null,
+            'carbohydrates': null,
+            'fat': null,
+            'fiber': null,
+          },
+        },
+        previousIngredients: [
+          IngredientFormItem(name: 'Lechuga', isOptional: false),
+          IngredientFormItem(
+            name: 'Queso',
+            isOptional: true,
+            isIncluded: false,
+          ),
+        ],
+      );
+
+      expect(form.ingredients[0].isIncluded, isTrue);
+      expect(form.ingredients[1].isOptional, isTrue);
+      expect(form.ingredients[1].isIncluded, isFalse);
+    });
 
     test('handles all-null nutrition and empty ingredient/step lists', () {
       final form = editedRecipeFromAssistantJson({

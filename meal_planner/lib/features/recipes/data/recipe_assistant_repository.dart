@@ -259,6 +259,7 @@ Map<String, dynamic> buildEditRecipeBody({
             'unit': item.isToTaste ? null : item.effectiveUnit,
             'category': item.category,
             'isOptional': item.isOptional,
+            'isIncluded': item.isOptional ? item.isIncluded : true,
             'isToTaste': item.isToTaste,
           },
       ],
@@ -392,7 +393,10 @@ class RecipeAssistantRepository {
     );
 
     return EditedRecipeResult(
-      formData: editedRecipeFromAssistantJson(recipeJson),
+      formData: editedRecipeFromAssistantJson(
+        recipeJson,
+        previousIngredients: recipe.ingredients,
+      ),
       allergenAdjustments: allergenAdjustments,
       adjustedAllergens: adjustedAllergens,
     );

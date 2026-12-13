@@ -522,8 +522,11 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
     final formAsync = ref.watch(recipeFormProvider(widget.recipeId));
     final canEdit = ref.watch(canEditOfflineProvider);
 
+    // Always route system back through [_handleClose] so in-place ingredient /
+    // step / nutrition mutations (which may not rebuild this widget) still gate
+    // exit via a live [_hasUnsavedChanges] check.
     return PopScope(
-      canPop: _forcePop || !_hasUnsavedChanges(),
+      canPop: _forcePop,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
         await _handleClose();

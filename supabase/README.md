@@ -102,9 +102,11 @@ supabase functions deploy translate-titles
 
 ## Edge Function: asistente IA de recetas
 
-La función `recipe-assistant` genera fichas de receta completas o estima la información nutricional por ración usando un proveedor LLM compatible con la API de OpenAI.
+La función `recipe-assistant` genera o edita fichas de receta, estima nutrición, sugiere etiquetas y parsea ingredientes/pasos usando un proveedor LLM compatible con la API de OpenAI.
 
-La función valida el JWT de Supabase, extrae el `user_id` real y aplica cuota por usuario y tope global antes de llamar al proveedor LLM.
+Modos: `generate_recipe`, `edit_recipe`, `generate_nutrition`, `generate_tags`, `parse_ingredients`, `parse_steps`.
+
+La función valida el JWT de Supabase, extrae el `user_id` real, valida la entrada del modo y solo entonces aplica cuota por usuario/IP/global inmediatamente antes de llamar al proveedor LLM (las peticiones inválidas no consumen cuota). Tras un `generate_recipe` multimodal no se hace una segunda llamada de etiquetas; el retry de alérgenos es solo texto (misma unidad de cuota).
 
 ### Modo `generate_recipe` (texto y/o imagen)
 
@@ -124,6 +126,24 @@ El cliente puede enviar solo texto, solo una imagen, o ambos:
 - Sin texto + imagen → el modelo extrae la receta de la foto.
 - Texto + imagen → usa ambos (adaptar, nevera, etc.).
 - El modelo debe soportar visión (Gemini Flash / Flash-Lite vía endpoint OpenAI-compatible).
+
+### Modo `edit_recipe`
+
+El cliente envía la ficha editable actual más una instrucción (máx. 3000 caracteres):
+
+```json
+{
+  "mode": "edit_recipe",
+  "instruction": "Hazla para 6 y añade cebolla",
+  "recipe": { "title": "...", "servings": 4, "ingredients": [], "steps": [] },
+  "userAllergens": ["lactose_free"],
+  "cookingPreferences": {}
+}
+```
+
+- No acepta imágenes; solo texto/dictado.
+- Respeta alergias y preferencias de cocción como `generate_recipe`.
+- Devuelve la ficha editada + `allergenAdjustments` / `adjustedAllergens` cuando aplica.
 
 ### Proveedor recomendado: Google Gemini 3.5 Flash-Lite
 
@@ -163,7 +183,7 @@ npx supabase secrets set LLM_MODEL=gemini-3.5-flash --project-ref hxtynisikjpwlv
 | `LLM_API_KEY` | — | API key del proveedor (obligatorio) |
 | `LLM_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai/` | Endpoint OpenAI-compatible |
 | `LLM_MODEL` | `gemini-3.5-flash-lite` | Modelo a invocar (`gemini-3.5-flash` si quieres más calidad) |
-| `LLM_FALLBACK_MODELS` | `gemini-3.5-flash,gemini-2.0-flash` (si el endpoint es Gemini) | Lista separada por comas. Si el modelo principal responde 503/500/404, la función prueba el siguiente en el mismo `LLM_BASE_URL`/`LLM_API_KEY`. |
+| `LLM_FALLBACK_MODELS` | `gemini-3.5-flash,gemini-2.0-flash` (si el endpoint es Gemini) | Lista separada por comas. Ante 503/500/504/429/404/timeout (y 400 no resolubles pasando de `json_schema` a `json_object`), la función prueba el siguiente modelo con el mismo `LLM_BASE_URL`/`LLM_API_KEY`. Si cambias de proveedor, **borra** este secret o sustitúyelo por modelos compatibles con el nuevo endpoint (los nombres de Gemini no sirven en otros proveedores). |
 | `LLM_MAX_TOKENS` | `8192` (receta) / `4096` (nutrición) | Opcional; límite de tokens de salida |
 
 Para cambiar de proveedor, solo actualiza estos secrets; el código de la función y la app no cambian.
@@ -175,7 +195,7 @@ Para cambiar de proveedor, solo actualiza estos secrets; el código de la funci�
 | `AI_ASSISTANT_DAILY_LIMIT` | `20` | Llamadas máximas por usuario y día (genera receta + nutrición cuentan juntas) |
 | `AI_ASSISTANT_MIN_INTERVAL_SECONDS` | `5` | Cooldown mínimo entre llamadas del mismo usuario (anti-bucle) |
 | `AI_ASSISTANT_GLOBAL_DAILY_LIMIT` | `500` | Tope global diario de todas las llamadas de todos los usuarios; protege ante picos que agoten el RPM/tokens-día del proveedor. |
-| `AI_ASSISTANT_IP_DAILY_LIMIT` | `50` | Tope diario por IP (hash SHA-256; no se guarda la IP en claro). Holgado para Wi‑Fi compartido / CGNAT. Al agotarse responde `service_at_capacity`, igual que el tope global. |
+| `AI_ASSISTANT_IP_DAILY_LIMIT` | `50` | Tope diario por IP (hash SHA-256; no se guarda la IP en claro). IP desde `cf-connecting-ip` o el hop derecho de `x-forwarded-for` (**no** se confía en `x-real-ip`). Holgado para Wi‑Fi compartido / CGNAT. Al agotarse responde `service_at_capacity`, igual que el tope global. |
 
 ```bash
 # Ejemplo activando el tope global (ajusta el número a tu cuota del proveedor)

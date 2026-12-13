@@ -1570,7 +1570,7 @@ const _defaultIt = <CookingGlossaryEntry>[
         'facilmente (come pomodori o mandorle) o ammorbidirlo.',
   ),
   CookingGlossaryEntry(
-    term: 'Scalciare / spaccare (patate)',
+    term: 'Spaccare (patate)',
     definition:
         'Spezzare con il coltello il finale del taglio delle patate affinché '
         'rilascino più amido e addensino naturalmente lo stufato.',

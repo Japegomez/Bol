@@ -198,6 +198,8 @@ type IngredientInput = {
   unit?: string | null;
   category?: string | null;
   isOptional?: boolean;
+  /** Optional shopping inclusion; only meaningful when isOptional is true. */
+  isIncluded?: boolean;
   isToTaste?: boolean;
 };
 
@@ -867,6 +869,53 @@ function ingredientNamesFromRecipe(result: Record<string, unknown>): string[] {
   return names;
 }
 
+function stepDescriptionsFromRecipe(result: Record<string, unknown>): string[] {
+  if (!Array.isArray(result.steps)) return [];
+  const descriptions: string[] = [];
+  for (const item of result.steps) {
+    if (!item || typeof item !== "object") continue;
+    const description = (item as Record<string, unknown>).description;
+    if (typeof description === "string" && description.trim()) {
+      descriptions.push(description.trim());
+    }
+  }
+  return descriptions;
+}
+
+/** True when the text is telling the cook to avoid/omit the allergen. */
+function textAvoidsAllergen(text: string, allergenKey: string): boolean {
+  const lower = text.toLowerCase();
+  if (
+    /\b(sin|evitar|evita|omite|omitir|quita|quitar|no\s+uses|no\s+añadas|no\s+agregues|without|avoid|omit|remove|skip)\b/i
+      .test(lower)
+  ) {
+    return true;
+  }
+  if (isCustomAllergenKey(allergenKey)) {
+    const substance = customAllergenSubstance(allergenKey);
+    if (substance && containsTerm(text, `sin ${substance}`)) return true;
+    return false;
+  }
+  const taxonomy = ALLERGEN_TAXONOMY[allergenKey];
+  if (!taxonomy) return false;
+  return (taxonomy.safeMarkers ?? []).some((marker) =>
+    containsTerm(text, marker)
+  );
+}
+
+/** True when a step looks like it adds an allergen rather than avoiding it. */
+function stepAddsAllergen(step: string, allergenKey: string): boolean {
+  if (textAvoidsAllergen(step, allergenKey)) return false;
+  if (isCustomAllergenKey(allergenKey)) {
+    const substance = customAllergenSubstance(allergenKey);
+    if (!substance) return false;
+    return containsTerm(step, substance);
+  }
+  const taxonomy = ALLERGEN_TAXONOMY[allergenKey];
+  if (!taxonomy) return false;
+  return taxonomy.unsafe.some((term) => containsTerm(step, term));
+}
+
 function ingredientViolatesAllergen(
   ingredientName: string,
   allergenKey: string,
@@ -890,23 +939,51 @@ function ingredientViolatesAllergen(
   return !hasSafe;
 }
 
-/** Returns user allergen keys still present (unadapted) in recipe ingredients. */
+/**
+ * Returns user allergen keys still present (unadapted) in recipe ingredients
+ * or in steps that instruct adding those allergens (ignoring avoid/omit wording).
+ */
 function findConflictingAllergensInRecipe(
   result: Record<string, unknown>,
   userAllergens: readonly string[],
 ): string[] {
   if (userAllergens.length === 0) return [];
   const ingredients = ingredientNamesFromRecipe(result);
-  if (ingredients.length === 0) return [];
+  const steps = stepDescriptionsFromRecipe(result);
+  if (ingredients.length === 0 && steps.length === 0) return [];
 
   const conflicting: string[] = [];
   for (const allergen of userAllergens) {
-    const hits = ingredients.some((name) =>
+    const inIngredients = ingredients.some((name) =>
       ingredientViolatesAllergen(name, allergen)
     );
-    if (hits) conflicting.push(allergen);
+    const inSteps = steps.some((step) => stepAddsAllergen(step, allergen));
+    if (inIngredients || inSteps) conflicting.push(allergen);
   }
   return conflicting;
+}
+
+/** Drop *_free tags that contradict explicit ingredients; keep custom tags. */
+function scrubContradictoryFreeTags(
+  tags: unknown,
+  result: Record<string, unknown>,
+): string[] | null {
+  if (!Array.isArray(tags)) return null;
+  const ingredients = ingredientNamesFromRecipe(result);
+  const cleaned: string[] = [];
+  for (const entry of tags) {
+    if (typeof entry !== "string") continue;
+    const tag = entry.trim();
+    if (!tag) continue;
+    if ((SIN_TAG_KEYS as readonly string[]).includes(tag)) {
+      const contradicts = ingredients.some((name) =>
+        ingredientViolatesAllergen(name, tag)
+      );
+      if (contradicts) continue;
+    }
+    cleaned.push(tag);
+  }
+  return cleaned;
 }
 
 function allergenConflictResponse(
@@ -1197,6 +1274,7 @@ const editIngredientItemSchema = {
     unit: { type: ["string", "null"] },
     category: { type: "string", enum: [...INGREDIENT_CATEGORY_KEYS] },
     isOptional: { type: "boolean" },
+    isIncluded: { type: "boolean" },
     isToTaste: { type: "boolean" },
   },
   required: [
@@ -1265,6 +1343,21 @@ function jsonResponse(body: unknown, status = 200): Response {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+}
+
+/** Charge quota only after input validation, immediately before an LLM call. */
+async function requireAiQuota(
+  adminClient: ReturnType<typeof createClient>,
+  userId: string,
+  req: Request,
+): Promise<Response | null> {
+  const quotaResult = await enforceAiQuota(
+    adminClient,
+    userId,
+    corsHeaders,
+    req,
+  );
+  return quotaResult.ok ? null : quotaResult.response;
 }
 
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
@@ -1443,11 +1536,14 @@ function isValidIngredient(item: unknown): boolean {
   return true;
 }
 
+const MAX_STEP_DESCRIPTION_LENGTH = 1000;
+
 function isValidStep(item: unknown): boolean {
   if (!item || typeof item !== "object") return false;
   const step = item as Record<string, unknown>;
 
   return isNonEmptyString(step.description) &&
+    (step.description as string).length <= MAX_STEP_DESCRIPTION_LENGTH &&
     typeof step.isOptional === "boolean";
 }
 
@@ -1534,13 +1630,22 @@ function isValidEditedIngredient(item: unknown): boolean {
     return false;
   }
   if (typeof ingredient.isOptional !== "boolean") return false;
+  if (
+    ingredient.isIncluded !== undefined &&
+    typeof ingredient.isIncluded !== "boolean"
+  ) {
+    return false;
+  }
   if (typeof ingredient.isToTaste !== "boolean") return false;
 
   return true;
 }
 
+const MAX_EDITED_TAGS = 50;
+
 function normalizeEditedTags(raw: unknown): string[] | null {
   if (!Array.isArray(raw)) return null;
+  if (raw.length > MAX_EDITED_TAGS) return null;
   const seen = new Set<string>();
   const tags: string[] = [];
   for (const entry of raw) {
@@ -1549,7 +1654,6 @@ function normalizeEditedTags(raw: unknown): string[] | null {
     if (!trimmed || seen.has(trimmed)) continue;
     seen.add(trimmed);
     tags.push(trimmed);
-    if (tags.length >= 50) break;
   }
   return tags;
 }
@@ -1575,19 +1679,13 @@ function validateEditedRecipe(parsed: Record<string, unknown>): boolean {
   }
   if (!isIntegerOrNull(parsed.prepTime)) return false;
   if (!isIntegerOrNull(parsed.cookTime)) return false;
-  if (
-    parsed.tips !== null &&
-    parsed.tips !== undefined &&
-    typeof parsed.tips !== "string"
-  ) {
-    return false;
-  }
-  if (parsed.tips === undefined) {
-    parsed.tips = null;
-  }
+  // tips / origin / nutrition must be present; explicit null is allowed (clear).
+  if (!Object.prototype.hasOwnProperty.call(parsed, "tips")) return false;
+  if (parsed.tips !== null && typeof parsed.tips !== "string") return false;
 
-  if (parsed.origin === undefined || parsed.origin === null) {
-    parsed.origin = null;
+  if (!Object.prototype.hasOwnProperty.call(parsed, "origin")) return false;
+  if (parsed.origin === null) {
+    // explicit clear / unset
   } else if (typeof parsed.origin === "object" && !Array.isArray(parsed.origin)) {
     parsed.origin = normalizeOrigin(parsed.origin);
   } else {
@@ -1596,11 +1694,20 @@ function validateEditedRecipe(parsed: Record<string, unknown>): boolean {
 
   const normalizedTags = normalizeEditedTags(parsed.tags);
   if (normalizedTags === null) return false;
-  parsed.tags = normalizedTags;
+  const scrubbedTags = scrubContradictoryFreeTags(normalizedTags, parsed);
+  if (scrubbedTags === null) return false;
+  parsed.tags = scrubbedTags;
 
   if (!Array.isArray(parsed.ingredients)) return false;
   for (const ingredient of parsed.ingredients) {
     if (!isValidEditedIngredient(ingredient)) return false;
+    const entry = ingredient as Record<string, unknown>;
+    if (entry.isOptional === true && entry.isIncluded === undefined) {
+      entry.isIncluded = true;
+    }
+    if (entry.isOptional !== true) {
+      entry.isIncluded = true;
+    }
   }
 
   if (!Array.isArray(parsed.steps)) return false;
@@ -1608,7 +1715,8 @@ function validateEditedRecipe(parsed: Record<string, unknown>): boolean {
     if (!isValidStep(step)) return false;
   }
 
-  if (parsed.nutrition === null || parsed.nutrition === undefined) {
+  if (!Object.prototype.hasOwnProperty.call(parsed, "nutrition")) return false;
+  if (parsed.nutrition === null) {
     parsed.nutrition = {
       calories: null,
       protein: null,
@@ -1796,8 +1904,15 @@ async function callLlm(
         };
       }
 
+      const remainingForAttempt = totalBudgetMs - (Date.now() - startTime);
+      if (remainingForAttempt <= 0) {
+        throw new Error(lastFailure === "llm_failed" ? "rate_limited" : lastFailure);
+      }
+      const attemptTimeoutMs = Math.min(fetchTimeoutMs, remainingForAttempt);
+
       const abortController = new AbortController();
-      const timeoutId = setTimeout(() => abortController.abort(), fetchTimeoutMs);
+      // Keep the timer alive through response body reads so total budget is enforced.
+      const timeoutId = setTimeout(() => abortController.abort(), attemptTimeoutMs);
 
       let res: Response;
       try {
@@ -1810,6 +1925,131 @@ async function callLlm(
           body: JSON.stringify(body),
           signal: abortController.signal,
         });
+
+        if (res.status === 429 || isTransientLlmStatus(res.status)) {
+          const errText = await res.text();
+          clearTimeout(timeoutId);
+          console.error("LLM API error:", model, res.status, errText);
+          lastFailure = res.status === 429 ? "rate_limited" : "provider_unavailable";
+
+          const switchNow = hasNextModel &&
+            (isTransientLlmStatus(res.status) || attempt >= maxAttempts);
+          if (switchNow) {
+            console.warn(
+              `LLM ${model} returned ${res.status}; switching to fallback ${models[modelIndex + 1]}`,
+            );
+            break;
+          }
+
+          if (attempt < maxAttempts) {
+            const retryAfterHeader = res.headers.get("retry-after");
+            const retryAfterSeconds = retryAfterHeader
+              ? Number.parseInt(retryAfterHeader, 10)
+              : NaN;
+            const defaultDelay = res.status === 429
+              ? attempt * 2000
+              : attempt * 4000;
+            let delayMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+              ? retryAfterSeconds * 1000
+              : defaultDelay;
+            delayMs = Math.min(delayMs, maxDelayMs);
+
+            const remainingBudget = totalBudgetMs - (Date.now() - startTime);
+            if (delayMs >= remainingBudget) {
+              if (hasNextModel) {
+                console.warn(
+                  `LLM ${model} retry delay exceeds budget; switching to fallback ${models[modelIndex + 1]}`,
+                );
+                break;
+              }
+              throw new Error(lastFailure);
+            }
+
+            console.warn(
+              `LLM ${model} ${res.status} (attempt ${attempt}/${maxAttempts}), retrying in ${delayMs}ms`,
+            );
+            await sleep(delayMs);
+            continue;
+          }
+          throw new Error(lastFailure);
+        }
+
+        if (!res.ok) {
+          const errText = await res.text();
+          clearTimeout(timeoutId);
+          console.error("LLM API error:", model, res.status, errText);
+
+          // Prefer fixing schema/format 400s on the same model before falling back.
+          const looksLikeFormatError =
+            errText.includes("json_validate_failed") ||
+            errText.includes("max completion tokens reached") ||
+            errText.includes("does not support response format") ||
+            errText.includes("json_schema") ||
+            errText.includes("response_format");
+          if (
+            !useJsonObject &&
+            attempt < maxAttempts &&
+            (looksLikeFormatError || res.status === 400)
+          ) {
+            console.warn(
+              "LLM 400/schema error; retrying with json_object mode on the same model",
+            );
+            useJsonObject = true;
+            continue;
+          }
+
+          if (hasNextModel && (res.status === 404 || res.status === 400)) {
+            console.warn(
+              `LLM ${model} returned ${res.status}; switching to fallback ${models[modelIndex + 1]}`,
+            );
+            lastFailure = "llm_failed";
+            break;
+          }
+
+          lastFailure = "llm_failed";
+          throw new Error("llm_failed");
+        }
+
+        const data = await res.json();
+        clearTimeout(timeoutId);
+        const content = getMessageContent(data);
+        const parsed = extractJsonPayload(content);
+
+        if (parsed && validateAgainstSchema(parsed, schemaName, schema)) {
+          if (model !== primaryModel) {
+            console.warn(`LLM fallback succeeded with ${model}`);
+          }
+          return parsed;
+        }
+
+        console.error(
+          "LLM invalid response content",
+          JSON.stringify({
+            model,
+            schemaName,
+            useJsonObject,
+            attempt,
+            contentLength: content.trim().length,
+            finishReason: (data as {
+              choices?: Array<{ finish_reason?: string }>;
+            })?.choices?.[0]?.finish_reason ?? null,
+          }),
+        );
+
+        if (!useJsonObject && attempt < maxAttempts) {
+          console.warn("Invalid LLM payload, retrying with json_object mode");
+          useJsonObject = true;
+          continue;
+        }
+
+        lastFailure = "llm_invalid_response";
+        if (hasNextModel) {
+          console.warn(
+            `LLM ${model} returned invalid JSON; switching to fallback ${models[modelIndex + 1]}`,
+          );
+          break;
+        }
+        throw new Error("llm_invalid_response");
       } catch (error) {
         clearTimeout(timeoutId);
         if (error instanceof Error && error.name === "AbortError") {
@@ -1821,126 +2061,7 @@ async function callLlm(
           throw new Error("rate_limited");
         }
         throw error;
-      } finally {
-        clearTimeout(timeoutId);
       }
-
-      if (res.status === 429 || isTransientLlmStatus(res.status)) {
-        const errText = await res.text();
-        console.error("LLM API error:", model, res.status, errText);
-        lastFailure = res.status === 429 ? "rate_limited" : "provider_unavailable";
-
-        const switchNow = hasNextModel &&
-          (isTransientLlmStatus(res.status) || attempt >= maxAttempts);
-        if (switchNow) {
-          console.warn(
-            `LLM ${model} returned ${res.status}; switching to fallback ${models[modelIndex + 1]}`,
-          );
-          break;
-        }
-
-        if (attempt < maxAttempts) {
-          const retryAfterHeader = res.headers.get("retry-after");
-          const retryAfterSeconds = retryAfterHeader
-            ? Number.parseInt(retryAfterHeader, 10)
-            : NaN;
-          const defaultDelay = res.status === 429
-            ? attempt * 2000
-            : attempt * 4000;
-          let delayMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
-            ? retryAfterSeconds * 1000
-            : defaultDelay;
-          delayMs = Math.min(delayMs, maxDelayMs);
-
-          const remainingBudget = totalBudgetMs - (Date.now() - startTime);
-          if (delayMs >= remainingBudget) {
-            throw new Error(lastFailure);
-          }
-
-          console.warn(
-            `LLM ${model} ${res.status} (attempt ${attempt}/${maxAttempts}), retrying in ${delayMs}ms`,
-          );
-          await sleep(delayMs);
-          continue;
-        }
-        throw new Error(lastFailure);
-      }
-
-      if (!res.ok) {
-        const errText = await res.text();
-        console.error("LLM API error:", model, res.status, errText);
-
-        if (hasNextModel && (res.status === 404 || res.status === 400)) {
-          console.warn(
-            `LLM ${model} returned ${res.status}; switching to fallback ${models[modelIndex + 1]}`,
-          );
-          lastFailure = "llm_failed";
-          break;
-        }
-
-        const shouldFallbackToJsonObject = !useJsonObject && attempt < maxAttempts &&
-          (
-            errText.includes("json_validate_failed") ||
-            errText.includes("max completion tokens reached") ||
-            errText.includes("does not support response format") ||
-            errText.includes("json_schema")
-          );
-
-        if (shouldFallbackToJsonObject) {
-          console.warn("JSON schema generation failed, retrying with json_object mode");
-          useJsonObject = true;
-          continue;
-        }
-
-        lastFailure = "llm_failed";
-        if (hasNextModel) {
-          console.warn(
-            `LLM ${model} failed; switching to fallback ${models[modelIndex + 1]}`,
-          );
-          break;
-        }
-        throw new Error("llm_failed");
-      }
-
-      const data = await res.json();
-      const content = getMessageContent(data);
-      const parsed = extractJsonPayload(content);
-
-      if (parsed && validateAgainstSchema(parsed, schemaName, schema)) {
-        if (model !== primaryModel) {
-          console.warn(`LLM fallback succeeded with ${model}`);
-        }
-        return parsed;
-      }
-
-      console.error(
-        "LLM invalid response content",
-        JSON.stringify({
-          model,
-          schemaName,
-          useJsonObject,
-          attempt,
-          contentLength: content.trim().length,
-          finishReason: (data as {
-            choices?: Array<{ finish_reason?: string }>;
-          })?.choices?.[0]?.finish_reason ?? null,
-        }),
-      );
-
-      if (!useJsonObject && attempt < maxAttempts) {
-        console.warn("Invalid LLM payload, retrying with json_object mode");
-        useJsonObject = true;
-        continue;
-      }
-
-      lastFailure = "llm_invalid_response";
-      if (hasNextModel) {
-        console.warn(
-          `LLM ${model} returned invalid JSON; switching to fallback ${models[modelIndex + 1]}`,
-        );
-        break;
-      }
-      throw new Error("llm_invalid_response");
     }
   }
 
@@ -2280,8 +2401,9 @@ Core editing rules:
 7. Only return {"error":"not_a_recipe_request"} if the user's instruction is clearly unrelated to editing or working on the recipe (e.g. general chat, math homework, non-food requests). Any edit to any recipe field, scaling, translation, dietary adaptation, tone/clarity edit, or filling missing fields IS a valid request. Do not use not_a_recipe_request for allergy/dietary constraints.
 
 Field conventions:
-- Ingredients: capitalize the first letter of ingredient names; use isToTaste=true with null quantity/unit for "al gusto" / "to taste". Prefer units from [${PREDEFINED_UNITS.join(", ")}] whenever one matches, but preserve existing custom unit strings or use a custom unit when requested. Assign category from [${INGREDIENT_CATEGORY_KEYS.join(", ")}].
-- Tags: for standard tags use exact keys from [${SUGGESTED_RECIPE_TAG_KEYS.join(", ")}]. Preserve existing custom tags unless asked to remove them, and allow adding custom tags if the user explicitly asks.
+- Ingredients: capitalize the first letter of ingredient names; use isToTaste=true with null quantity/unit for "al gusto" / "to taste". Prefer units from [${PREDEFINED_UNITS.join(", ")}] whenever one matches, but preserve existing custom unit strings or use a custom unit when requested. Assign category from [${INGREDIENT_CATEGORY_KEYS.join(", ")}]. Preserve each ingredient's isIncluded boolean when the ingredient remains (optional shopping inclusion); default true for new ingredients.
+- Always return tips, origin, and nutrition keys (use null to clear a value; do not omit the keys).
+- Tags: for standard tags use exact keys from [${SUGGESTED_RECIPE_TAG_KEYS.join(", ")}]. Preserve existing custom tags unless asked to remove them, and allow adding custom tags if the user explicitly asks. Do not return more than ${MAX_EDITED_TAGS} tags.
 - Origin (Spain regions only): use communityCode and optional provinceCode from: ${SPAIN_REGIONS_PROMPT_REFERENCE}. Use optional locality (max ${MAX_ORIGIN_LOCALITY_LENGTH} chars) for a village/town/comarca. Set origin to null to clear or keep unset.
 - Nutrition: per serving, non-negative whole integers only (no decimals), or null.
 ${COOKING_TIME_INSTRUCTIONS}
@@ -2372,14 +2494,6 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "invalid_mode" }, 400);
     }
 
-    const quotaResult = await enforceAiQuota(
-      adminClient,
-      userId,
-      corsHeaders,
-      req,
-    );
-    if (!quotaResult.ok) return quotaResult.response;
-
     if (mode === "edit_recipe") {
       const instruction = typeof body?.instruction === "string"
         ? body.instruction.trim()
@@ -2432,12 +2546,14 @@ Deno.serve(async (req) => {
         const category = (INGREDIENT_CATEGORY_KEYS as readonly string[]).includes(rawCategory)
           ? rawCategory
           : "other";
+        const isOptional = entry.isOptional === true;
         editIngredients.push({
           name,
           quantity,
           unit,
           category,
-          isOptional: entry.isOptional === true,
+          isOptional,
+          isIncluded: isOptional ? entry.isIncluded !== false : true,
           isToTaste,
         });
       }
@@ -2454,7 +2570,7 @@ Deno.serve(async (req) => {
           ? entry.description.trim()
           : "";
         if (!description) continue;
-        if (description.length > 1000) {
+        if (description.length > MAX_STEP_DESCRIPTION_LENGTH) {
           return jsonResponse({ error: "step_too_long" }, 400);
         }
         editSteps.push({
@@ -2468,6 +2584,9 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: "tips_too_long" }, 400);
       }
 
+      if (Array.isArray(rec.tags) && rec.tags.length > MAX_EDITED_TAGS) {
+        return jsonResponse({ error: "too_many_tags" }, 400);
+      }
       const editTags = normalizeEditedTags(rec.tags) ?? [];
       const editOrigin = normalizeOrigin(rec.origin);
       const editNutrition = parseExistingNutrition(rec.nutrition) ?? {
@@ -2507,6 +2626,9 @@ Deno.serve(async (req) => {
         allergenRules,
         cookingPreferenceRules,
       );
+
+      const denied = await requireAiQuota(adminClient, userId, req);
+      if (denied) return denied;
 
       let result = await callLlm(
         EDIT_RECIPE_SYSTEM_PROMPT,
@@ -2551,6 +2673,16 @@ Deno.serve(async (req) => {
               8192,
             );
           } catch (error) {
+            const message = error instanceof Error ? error.message : "";
+            if (
+              message === "provider_unavailable" ||
+              message === "rate_limited" ||
+              message === "llm_failed" ||
+              message === "llm_invalid_response" ||
+              message === "not_configured"
+            ) {
+              throw error;
+            }
             console.warn("edit allergen corrective retry failed", error);
             return allergenConflictResponse(leftover);
           }
@@ -2630,6 +2762,8 @@ Deno.serve(async (req) => {
         }
         result.tags = [...merged];
       }
+      const scrubbedEditTags = scrubContradictoryFreeTags(result.tags, result);
+      if (scrubbedEditTags) result.tags = scrubbedEditTags;
 
       return jsonResponse({ recipe: result });
     }
@@ -2642,6 +2776,9 @@ Deno.serve(async (req) => {
       if (text.length > 3000) {
         return jsonResponse({ error: "prompt_too_long" }, 400);
       }
+
+      const denied = await requireAiQuota(adminClient, userId, req);
+      if (denied) return denied;
 
       if (mode === "parse_ingredients") {
         const result = await callLlm(
@@ -2719,6 +2856,9 @@ Deno.serve(async (req) => {
         userPrompt = `${userPrompt}\n${cookingPreferenceRules}`;
       }
 
+      const denied = await requireAiQuota(adminClient, userId, req);
+      if (denied) return denied;
+
       let result = await callLlm(
         RECIPE_SYSTEM_PROMPT,
         userPrompt,
@@ -2755,15 +2895,25 @@ Deno.serve(async (req) => {
           const retryPrompt =
             `${userPrompt}\n\nVALIDATION FAILURE: The previous draft still includes unsafe ingredients for: ${named}. Adapt with supermarket-safe alternatives (name them explicitly, e.g. "Queso sin lactosa", "Masa de hojaldre sin gluten") or return allergen_conflict if a core ingredient cannot be replaced.`;
           try {
+            // Text-only retry: avoid a second multimodal bill on the same quota unit.
             result = await callLlm(
               RECIPE_SYSTEM_PROMPT,
               retryPrompt,
               "generated_recipe",
               recipeSchema,
               8192,
-              images.length > 0 ? { images } : {},
             );
           } catch (error) {
+            const message = error instanceof Error ? error.message : "";
+            if (
+              message === "provider_unavailable" ||
+              message === "rate_limited" ||
+              message === "llm_failed" ||
+              message === "llm_invalid_response" ||
+              message === "not_configured"
+            ) {
+              throw error;
+            }
             console.warn("allergen corrective retry failed", error);
             return allergenConflictResponse(leftover);
           }
@@ -2839,7 +2989,8 @@ Deno.serve(async (req) => {
       try {
         const tagIngredients = asIngredientInputs(result.ingredients);
         const tagTitle = typeof result.title === "string" ? result.title.trim() : "";
-        if (tagTitle && tagIngredients.length > 0) {
+        // Skip a second LLM call after multimodal generate (same quota unit).
+        if (tagTitle && tagIngredients.length > 0 && images.length === 0) {
           const selectedTags = await selectRecipeTags({
             title: tagTitle,
             servings: typeof result.servings === "number" ? result.servings : 4,
@@ -2862,6 +3013,14 @@ Deno.serve(async (req) => {
           } else {
             result.tags = selectedTags;
           }
+        } else if (adjustedAllergens.length > 0 && Array.isArray(result.tags)) {
+          const merged = new Set<string>(result.tags as string[]);
+          for (const allergen of adjustedAllergens) {
+            if ((SIN_TAG_KEYS as readonly string[]).includes(allergen)) {
+              merged.add(allergen);
+            }
+          }
+          result.tags = [...merged];
         }
       } catch (error) {
         console.warn(
@@ -2869,6 +3028,9 @@ Deno.serve(async (req) => {
           error,
         );
       }
+
+      const scrubbedGenerateTags = scrubContradictoryFreeTags(result.tags, result);
+      if (scrubbedGenerateTags) result.tags = scrubbedGenerateTags;
 
       return jsonResponse({ recipe: result });
     }
@@ -2931,6 +3093,9 @@ Deno.serve(async (req) => {
         );
       }
 
+      const denied = await requireAiQuota(adminClient, userId, req);
+      if (denied) return denied;
+
       const nutrition = await callLlm(
         NUTRITION_SYSTEM_PROMPT,
         userPromptParts.join("\n"),
@@ -2951,7 +3116,7 @@ Deno.serve(async (req) => {
       typeof item?.description === "string" && item.description.trim().length > 0
     );
     for (const step of validSteps) {
-      if (step.description.length > 1000) {
+      if (step.description.length > MAX_STEP_DESCRIPTION_LENGTH) {
         return jsonResponse({ error: "step_too_long" }, 400);
       }
       totalInputSize += step.description.length;
@@ -2970,6 +3135,9 @@ Deno.serve(async (req) => {
     const prepTime = parseOptionalNonNegativeInt(body?.prepTime);
     const cookTime = parseOptionalNonNegativeInt(body?.cookTime);
     const existingTags = parseExistingTags(body?.existingTags);
+
+    const denied = await requireAiQuota(adminClient, userId, req);
+    if (denied) return denied;
 
     const tags = await selectRecipeTags({
       title,

@@ -223,6 +223,8 @@ class _ZoomableMapFrameState extends State<_ZoomableMapFrame> {
   static const _zoomStep = 1.5;
 
   final TransformationController _controller = TransformationController();
+  Key _viewerKey = UniqueKey();
+  Size? _lastViewportSize;
   double _scale = _minScale;
 
   bool get _isZoomed => _scale > _minScale + 0.01;
@@ -257,7 +259,36 @@ class _ZoomableMapFrameState extends State<_ZoomableMapFrame> {
   }
 
   void _resetZoom() {
+    // Identity on the same controller (callers/tests may hold the reference),
+    // then renew InteractiveViewer to drop any in-flight pinch inertia.
     _controller.value = Matrix4.identity();
+    if (!mounted) return;
+    setState(() {
+      _viewerKey = UniqueKey();
+      _scale = _minScale;
+    });
+  }
+
+  void _clampTransformToViewport(Size viewportSize) {
+    final scale = _controller.value.getMaxScaleOnAxis();
+    if (scale <= _minScale + 0.001) {
+      if (_controller.value != Matrix4.identity()) {
+        _controller.value = Matrix4.identity();
+      }
+      return;
+    }
+
+    final translation = _controller.value.getTranslation();
+    final minTx = viewportSize.width * (1 - scale);
+    final minTy = viewportSize.height * (1 - scale);
+    final tx = translation.x.clamp(minTx, 0.0);
+    final ty = translation.y.clamp(minTy, 0.0);
+    if ((tx - translation.x).abs() < 0.5 && (ty - translation.y).abs() < 0.5) {
+      return;
+    }
+    _controller.value = Matrix4.identity()
+      ..translateByDouble(tx, ty, 0, 1)
+      ..scaleByDouble(scale, scale, 1, 1);
   }
 
   void _zoomBy(double factor, Size viewportSize) {
@@ -294,17 +325,28 @@ class _ZoomableMapFrameState extends State<_ZoomableMapFrame> {
             constraints.maxWidth,
             constraints.maxHeight,
           );
+          final previous = _lastViewportSize;
+          if (previous != null && previous != viewportSize && _isZoomed) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              _clampTransformToViewport(viewportSize);
+            });
+          }
+          _lastViewportSize = viewportSize;
           return ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Stack(
               children: [
                 Positioned.fill(
                   child: InteractiveViewer(
+                    key: _viewerKey,
                     transformationController: _controller,
                     minScale: _minScale,
                     maxScale: _maxScale,
                     boundaryMargin: EdgeInsets.zero,
                     clipBehavior: Clip.hardEdge,
+                    // At 1×, leave one-finger drags to ancestor scrollables;
+                    // pinch-to-zoom stays enabled via scaleEnabled.
                     panEnabled: _isZoomed,
                     scaleEnabled: true,
                     child: widget.childBuilder(context, constraints),

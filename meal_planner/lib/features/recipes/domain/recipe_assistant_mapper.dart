@@ -77,15 +77,24 @@ List<String> editedTagsFromAssistantJson(dynamic raw) {
 ///
 /// Unlike [recipeFromAssistantJson], preserves explicit ingredient names (no
 /// generic oil rewriting or cooking-water filtering), custom tags, and origin.
-RecipeFormData editedRecipeFromAssistantJson(Map<String, dynamic> json) {
+/// When [previousIngredients] is provided, matching rows keep their
+/// [IngredientFormItem.isIncluded] (optional shopping) state.
+RecipeFormData editedRecipeFromAssistantJson(
+  Map<String, dynamic> json, {
+  List<IngredientFormItem>? previousIngredients,
+}) {
   final steps = stepsFromAssistantJson(json['steps']);
   final tags = editedTagsFromAssistantJson(json['tags']);
   final title = (json['title'] as String? ?? '').trim();
   final tips = (json['tips'] as String? ?? '').trim();
-  final ingredients = ingredientsFromAssistantJson(
+  var ingredients = ingredientsFromAssistantJson(
     json['ingredients'],
     normalizeGenericOil: false,
     filterCookingWater: false,
+  );
+  ingredients = preserveIngredientInclusion(
+    previous: previousIngredients ?? const [],
+    edited: ingredients,
   );
 
   return RecipeFormData(
@@ -102,6 +111,36 @@ RecipeFormData editedRecipeFromAssistantJson(Map<String, dynamic> json) {
     ),
     tips: tips,
   );
+}
+
+/// Keeps optional-ingredient inclusion flags across an assistant edit.
+///
+/// Match key: normalized name. Values from the assistant JSON (`isIncluded`)
+/// win when present; otherwise the previous flag is reused.
+List<IngredientFormItem> preserveIngredientInclusion({
+  required List<IngredientFormItem> previous,
+  required List<IngredientFormItem> edited,
+}) {
+  if (previous.isEmpty || edited.isEmpty) return edited;
+
+  final previousByName = <String, IngredientFormItem>{};
+  for (final item in previous) {
+    final key = item.name.trim().toLowerCase();
+    if (key.isEmpty) continue;
+    previousByName.putIfAbsent(key, () => item);
+  }
+
+  for (final item in edited) {
+    if (!item.isOptional) {
+      item.isIncluded = true;
+      continue;
+    }
+    final prior = previousByName[item.name.trim().toLowerCase()];
+    if (prior != null && prior.isOptional) {
+      item.isIncluded = prior.isIncluded;
+    }
+  }
+  return edited;
 }
 
 /// Deep copy of editable fields with fresh row keys (used for Undo).
@@ -252,6 +291,7 @@ List<IngredientFormItem> ingredientsFromAssistantJson(
         final useCustomUnit =
             normalizedUnit != null && !predefinedUnits.contains(normalizedUnit);
 
+        final isOptional = map['isOptional'] == true;
         return IngredientFormItem(
           name: name,
           quantity: isToTaste ? null : _parseNum(map['quantity']),
@@ -259,7 +299,8 @@ List<IngredientFormItem> ingredientsFromAssistantJson(
           category: normalizeCategoryKey(map['category'] as String?),
           customUnit: useCustomUnit ? normalizedUnit : '',
           useCustomUnit: useCustomUnit,
-          isOptional: map['isOptional'] == true,
+          isOptional: isOptional,
+          isIncluded: isOptional ? map['isIncluded'] != false : true,
           isToTaste: isToTaste,
         );
       })
