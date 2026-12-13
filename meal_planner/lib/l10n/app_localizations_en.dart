@@ -1740,11 +1740,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Follow your favourite cooks from their profile and see their latest recipes by tapping the Following button.';
 
   @override
-  String get onboardingStep10Title => 'Your profile, allergies, and household';
+  String get onboardingStep10Title =>
+      'Your profile, preferences, and household';
 
   @override
   String get onboardingStep10Body =>
-      'Edit your name and photo, and set your allergies and intolerances so the recipe assistant respects them. In the My household section you can plan with your family in real time. You can also change language and dark mode here.';
+      'Edit your name and photo, set your allergies and intolerances, and customize your cooking preferences so the recipe assistant adapts to you. In the My household section you can plan with your family in real time. You can also change language and dark mode here.';
 
   @override
   String get createRecipeOptionsTitle => 'Create recipe';
@@ -2259,4 +2260,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mapZoomResetTooltip => 'Reset zoom';
+
+  @override
+  String get editRecipeWithAssistant => 'Edit recipe with assistant';
+
+  @override
+  String get editRecipeAssistantTitle => 'Edit recipe with assistant';
+
+  @override
+  String get editRecipeAssistantDescription =>
+      'Type or dictate any change you want to make to the recipe (title, servings, times, origin, tags, ingredients, steps, tips, or nutrition).';
+
+  @override
+  String get editRecipeAssistantHint =>
+      'E.g.: change to 6 servings, swap milk for oat milk, set origin to Asturias…';
+
+  @override
+  String get editRecipeAssistantApply => 'Apply changes';
+
+  @override
+  String get editRecipeAssistantBlocking =>
+      'The assistant is editing your recipe…';
+
+  @override
+  String get editRecipeAssistantApplied => 'Recipe updated with the assistant';
+
+  @override
+  String get editRecipeAssistantUndo => 'Undo';
+
+  @override
+  String get discardRecipeChangesTitle => 'Discard changes?';
+
+  @override
+  String get discardRecipeChangesMessage =>
+      'If you leave now, unsaved changes to this recipe will be lost.';
+
+  @override
+  String get discardRecipeChangesConfirm => 'Discard';
 }

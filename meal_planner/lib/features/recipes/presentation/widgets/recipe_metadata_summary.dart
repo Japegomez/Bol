@@ -46,17 +46,7 @@ class RecipeMetadataSummary extends StatelessWidget {
     );
     final publicChip = publicBadgeLabel == null
         ? null
-        : Chip(
-            key: const ValueKey('recipe-meta-public-chip'),
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.compact,
-            avatar: Icon(
-              Icons.public,
-              size: 16,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            label: Text(publicBadgeLabel!),
-          );
+        : _PublicRecipeBadge(label: publicBadgeLabel!);
     final prepWidget = prepTimeLabel == null
         ? null
         : RecipeInfoItem(
@@ -81,7 +71,7 @@ class RecipeMetadataSummary extends StatelessWidget {
       children: [
         LayoutBuilder(
           builder: (context, constraints) {
-            if (largeTextScale || constraints.maxWidth < 260) {
+            if (largeTextScale || constraints.maxWidth < 360) {
               return Wrap(
                 spacing: 16,
                 runSpacing: 8,
@@ -105,41 +95,37 @@ class RecipeMetadataSummary extends StatelessWidget {
               );
             }
 
-            return FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Table(
-                defaultColumnWidth: const IntrinsicColumnWidth(),
-                defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-                children: [
+            return Table(
+              defaultColumnWidth: const IntrinsicColumnWidth(),
+              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+              children: [
+                TableRow(
+                  children: [
+                    servingsWidget,
+                    if (publicChip != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 16),
+                        child: publicChip,
+                      ),
+                    if (topTimeWidget != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 16),
+                        child: topTimeWidget,
+                      ),
+                  ],
+                ),
+                if (bottomTimeWidget != null)
                   TableRow(
                     children: [
-                      servingsWidget,
-                      if (publicChip != null)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 16),
-                          child: publicChip,
-                        ),
-                      if (topTimeWidget != null)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 16),
-                          child: topTimeWidget,
-                        ),
+                      const SizedBox.shrink(),
+                      if (publicChip != null) const SizedBox.shrink(),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 16, top: 6),
+                        child: bottomTimeWidget,
+                      ),
                     ],
                   ),
-                  if (bottomTimeWidget != null)
-                    TableRow(
-                      children: [
-                        const SizedBox.shrink(),
-                        if (publicChip != null) const SizedBox.shrink(),
-                        Padding(
-                          padding: const EdgeInsets.only(left: 16, top: 6),
-                          child: bottomTimeWidget,
-                        ),
-                      ],
-                    ),
-                ],
-              ),
+              ],
             );
           },
         ),
@@ -152,6 +138,38 @@ class RecipeMetadataSummary extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _PublicRecipeBadge extends StatelessWidget {
+  const _PublicRecipeBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textStyle = Theme.of(
+      context,
+    ).textTheme.labelLarge?.copyWith(color: colorScheme.onSecondaryContainer);
+    return DecoratedBox(
+      key: const ValueKey('recipe-meta-public-chip'),
+      decoration: BoxDecoration(
+        color: colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.public, size: 16, color: colorScheme.primary),
+            const SizedBox(width: 6),
+            Text(label, style: textStyle),
+          ],
+        ),
+      ),
     );
   }
 }

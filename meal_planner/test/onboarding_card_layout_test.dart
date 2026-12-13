@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/features/onboarding/presentation/onboarding_card_layout.dart';
+import 'package:meal_planner/features/onboarding/presentation/onboarding_targets.dart';
+import 'package:meal_planner/features/onboarding/presentation/onboarding_tour_provider.dart';
+import 'package:meal_planner/l10n/app_localizations_en.dart';
+import 'package:meal_planner/l10n/app_localizations_es.dart';
 
 void main() {
   group('resolveOnboardingCardLayout', () {
@@ -38,6 +42,36 @@ void main() {
       );
 
       expect(layout.left, viewPadding.left + 16);
+    });
+  });
+
+  group('onboarding final step', () {
+    test(
+      'highlights cooking preferences alongside profile, allergies, and household',
+      () {
+        final lastStep = onboardingTourSteps.last;
+        expect(lastStep.tabIndex, OnboardingTabIndex.profile);
+        expect(
+          lastStep.targets,
+          containsAll([
+            OnboardingTarget.profileEditTile,
+            OnboardingTarget.profileAllergiesTile,
+            OnboardingTarget.profileCookingPreferencesTile,
+            OnboardingTarget.profileHouseholdTile,
+          ]),
+        );
+      },
+    );
+
+    test('mentions cooking preferences in copy', () {
+      expect(
+        AppLocalizationsEs().onboardingStep10Body.toLowerCase(),
+        contains('preferencias de cocina'),
+      );
+      expect(
+        AppLocalizationsEn().onboardingStep10Body.toLowerCase(),
+        contains('cooking preferences'),
+      );
     });
   });
 }

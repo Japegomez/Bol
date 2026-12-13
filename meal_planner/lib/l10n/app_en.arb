@@ -683,8 +683,8 @@
   "onboardingStep8Body": "Search other users' recipes by name or tags. Rate them and save them to your recipe book.",
   "onboardingStep9Title": "Your followed cooks",
   "onboardingStep9Body": "Follow your favourite cooks from their profile and see their latest recipes by tapping the Following button.",
-  "onboardingStep10Title": "Your profile, allergies, and household",
-  "onboardingStep10Body": "Edit your name and photo, and set your allergies and intolerances so the recipe assistant respects them. In the My household section you can plan with your family in real time. You can also change language and dark mode here.",
+  "onboardingStep10Title": "Your profile, preferences, and household",
+  "onboardingStep10Body": "Edit your name and photo, set your allergies and intolerances, and customize your cooking preferences so the recipe assistant adapts to you. In the My household section you can plan with your family in real time. You can also change language and dark mode here.",
 
   "createRecipeOptionsTitle": "Create recipe",
   "createRecipeManual": "Create manually",
@@ -870,5 +870,16 @@
   "recipeCategoriesSection": "Categories",
   "mapZoomInTooltip": "Zoom in",
   "mapZoomOutTooltip": "Zoom out",
-  "mapZoomResetTooltip": "Reset zoom"
+  "mapZoomResetTooltip": "Reset zoom",
+  "editRecipeWithAssistant": "Edit recipe with assistant",
+  "editRecipeAssistantTitle": "Edit recipe with assistant",
+  "editRecipeAssistantDescription": "Type or dictate any change you want to make to the recipe (title, servings, times, origin, tags, ingredients, steps, tips, or nutrition).",
+  "editRecipeAssistantHint": "E.g.: change to 6 servings, swap milk for oat milk, set origin to Asturias…",
+  "editRecipeAssistantApply": "Apply changes",
+  "editRecipeAssistantBlocking": "The assistant is editing your recipe…",
+  "editRecipeAssistantApplied": "Recipe updated with the assistant",
+  "editRecipeAssistantUndo": "Undo",
+  "discardRecipeChangesTitle": "Discard changes?",
+  "discardRecipeChangesMessage": "If you leave now, unsaved changes to this recipe will be lost.",
+  "discardRecipeChangesConfirm": "Discard"
 }

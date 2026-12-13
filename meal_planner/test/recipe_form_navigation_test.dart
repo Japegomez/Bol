@@ -250,4 +250,145 @@ void main() {
       expect(find.byType(RecipeFormScreen), findsNothing);
     },
   );
+
+  testWidgets(
+    'Edit recipe with assistant button is placed below Choose photo with updated label',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            canEditOfflineProvider.overrideWithValue(true),
+            recipeFormProvider.overrideWith(_FakeRecipeFormNotifier.new),
+          ],
+          child: const MaterialApp(
+            locale: Locale('es'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: RecipeFormScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Elegir foto'), findsOneWidget);
+      expect(find.text('Editar receta con asistente'), findsOneWidget);
+
+      final choosePhotoRect = tester.getRect(
+        find.byKey(const ValueKey('recipe-form-choose-photo')),
+      );
+      final editAssistantRect = tester.getRect(
+        find.byKey(const ValueKey('recipe-form-edit-with-assistant')),
+      );
+
+      expect(
+        editAssistantRect.top,
+        greaterThanOrEqualTo(choosePhotoRect.bottom),
+      );
+    },
+  );
+
+  testWidgets('closing an edited recipe with unsaved changes asks to discard', (
+    tester,
+  ) async {
+    final router = GoRouter(
+      initialLocation: '/edit',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(body: Text('Recipes List')),
+          routes: [
+            GoRoute(
+              path: 'edit',
+              builder: (_, _) => const RecipeFormScreen(recipeId: 'recipe-1'),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          canEditOfflineProvider.overrideWithValue(true),
+          recipeFormProvider.overrideWith(_FakeRecipeFormNotifier.new),
+        ],
+        child: MaterialApp.router(
+          locale: const Locale('es'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tortilla'),
+      'Paella',
+    );
+    await tester.pump();
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+
+    expect(find.text('¿Descartar los cambios?'), findsOneWidget);
+    expect(find.byType(RecipeFormScreen), findsOneWidget);
+
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RecipeFormScreen), findsOneWidget);
+    expect(find.text('Paella'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Descartar'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RecipeFormScreen), findsNothing);
+    expect(find.text('Recipes List'), findsOneWidget);
+  });
+
+  testWidgets(
+    'closing an edited recipe without changes does not ask to discard',
+    (tester) async {
+      final router = GoRouter(
+        initialLocation: '/edit',
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(body: Text('Recipes List')),
+            routes: [
+              GoRoute(
+                path: 'edit',
+                builder: (_, _) => const RecipeFormScreen(recipeId: 'recipe-1'),
+              ),
+            ],
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            canEditOfflineProvider.overrideWithValue(true),
+            recipeFormProvider.overrideWith(_FakeRecipeFormNotifier.new),
+          ],
+          child: MaterialApp.router(
+            locale: const Locale('es'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Descartar los cambios?'), findsNothing);
+      expect(find.byType(RecipeFormScreen), findsNothing);
+      expect(find.text('Recipes List'), findsOneWidget);
+    },
+  );
 }

@@ -572,8 +572,8 @@
   "onboardingStep8Body": "Cerca receptes d'altres usuaris per nom o etiquetes. Valora-les i guarda-les al teu receptari.",
   "onboardingStep9Title": "Els teus cuiners seguits",
   "onboardingStep9Body": "Segueix els teus cuiners preferits des del seu perfil i consulta les seves últimes receptes prement el botó de Seguits.",
-  "onboardingStep10Title": "El teu perfil, al·lèrgies i llar",
-  "onboardingStep10Body": "Edita el teu nom i foto, i configura les teves al·lèrgies i intoleràncies perquè l'assistent de receptes les respecti. A la secció La meva llar pots planificar amb la teva família en temps real. Des d'aquí també canvies l'idioma i el mode fosc.",
+  "onboardingStep10Title": "El teu perfil, preferències i llar",
+  "onboardingStep10Body": "Edita el teu nom i foto, configura les teves al·lèrgies i intoleràncies i personalitza les teves preferències de cuina perquè l'assistent de receptes s'adapti a tu. A la secció La meva llar pots planificar amb la teva família en temps real. Des d'aquí també canvies l'idioma i el mode fosc.",
 
   "createRecipeOptionsTitle": "Crear recepta",
   "createRecipeManual": "Crear manualment",
@@ -756,5 +756,16 @@
   "recipeCategoriesSection": "Categories",
   "mapZoomInTooltip": "Apropar",
   "mapZoomOutTooltip": "Allunyar",
-  "mapZoomResetTooltip": "Restablir el zoom"
+  "mapZoomResetTooltip": "Restablir el zoom",
+  "editRecipeWithAssistant": "Editar recepta amb l'assistent",
+  "editRecipeAssistantTitle": "Editar recepta amb l'assistent",
+  "editRecipeAssistantDescription": "Escriu o dicta qualsevol canvi que vulguis fer a la recepta (títol, racions, temps, origen, etiquetes, ingredients, passos, consells o nutrició).",
+  "editRecipeAssistantHint": "Ex.: canvia a 6 racions, substitueix la llet per beguda de civada, posa origen Astúries…",
+  "editRecipeAssistantApply": "Aplicar canvis",
+  "editRecipeAssistantBlocking": "L'assistent està editant la teva recepta…",
+  "editRecipeAssistantApplied": "Recepta actualitzada amb l'assistent",
+  "editRecipeAssistantUndo": "Desfer",
+  "discardRecipeChangesTitle": "Vols descartar els canvis?",
+  "discardRecipeChangesMessage": "Si surts ara, es perdran els canvis no desats d'aquesta recepta.",
+  "discardRecipeChangesConfirm": "Descarta"
 }

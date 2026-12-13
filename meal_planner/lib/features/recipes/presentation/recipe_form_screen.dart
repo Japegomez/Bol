@@ -18,6 +18,7 @@ import 'package:meal_planner/features/recipes/presentation/recipe_provider.dart'
 import 'package:meal_planner/features/recipes/presentation/widgets/ingredient_row.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_assistant_prompt_sheet.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_dictate_sheet.dart';
+import 'package:meal_planner/features/recipes/presentation/widgets/recipe_edit_assistant_sheet.dart';
 import 'package:meal_planner/features/regions/presentation/recipe_origin_picker.dart';
 import 'package:meal_planner/l10n/app_localizations.dart';
 
@@ -66,7 +67,9 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
   final _tagController = TextEditingController();
 
   RecipeFormData? _data;
+  RecipeFormData? _initialSnapshot;
   bool _initialized = false;
+  bool _forcePop = false;
 
   TextEditingController? _titleController;
   TextEditingController? _servingsController;
@@ -77,6 +80,7 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
   Uint8List? _localPhotoPreview;
   bool _isModeratingPhoto = false;
   String? _photoModerationError;
+  bool _isEditingWithAssistant = false;
   bool _isGeneratingNutrition = false;
   bool _isGeneratingTags = false;
 
@@ -102,7 +106,58 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
       text: data.cookTime?.toString() ?? '',
     );
     _tipsController = TextEditingController(text: data.tips);
+    _initialSnapshot = snapshotEditableRecipeFormData(data);
     _initialized = true;
+  }
+
+  bool _hasUnsavedChanges() {
+    final current = _data;
+    final original = _initialSnapshot;
+    if (current == null || original == null) return false;
+    return recipeFormHasUnsavedChanges(current: current, original: original);
+  }
+
+  Future<bool> _confirmDiscardIfNeeded() async {
+    if (!_hasUnsavedChanges()) return true;
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final dialogL10n = dialogContext.l10n;
+        return AlertDialog(
+          title: Text(dialogL10n.discardRecipeChangesTitle),
+          content: Text(dialogL10n.discardRecipeChangesMessage),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(dialogL10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(dialogL10n.discardRecipeChangesConfirm),
+            ),
+          ],
+        );
+      },
+    );
+    return discard == true;
+  }
+
+  void _popForm() {
+    if (!mounted) return;
+    setState(() => _forcePop = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.pop();
+    });
+  }
+
+  Future<void> _handleClose() async {
+    if (_forcePop || !_hasUnsavedChanges()) {
+      _popForm();
+      return;
+    }
+    final discard = await _confirmDiscardIfNeeded();
+    if (!discard || !mounted) return;
+    _popForm();
   }
 
   Future<void> _pickPhoto() async {
@@ -168,7 +223,7 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
     final id = await notifier.save();
     if (!mounted || id == null) return;
     if (widget.recipeId != null && context.canPop()) {
-      context.pop();
+      _popForm();
       return;
     }
     context.go('/home/recipes/$id');
@@ -226,6 +281,91 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
     }
 
     setState(() => data.isPublic = value);
+  }
+
+  void _syncTextController(TextEditingController? controller, String value) {
+    if (controller == null || controller.text == value) return;
+    controller.value = controller.value.copyWith(
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
+    );
+  }
+
+  void _applyAssistantEdit(RecipeFormData edited) {
+    final data = _data!;
+    setState(() {
+      data
+        ..title = edited.title
+        ..servings = edited.servings
+        ..prepTime = edited.prepTime
+        ..cookTime = edited.cookTime
+        ..origin = edited.origin
+        ..tips = edited.tips;
+
+      data.tags
+        ..clear()
+        ..addAll(edited.tags);
+
+      data.ingredients
+        ..clear()
+        ..addAll(edited.ingredients);
+
+      data.steps
+        ..clear()
+        ..addAll(edited.steps);
+
+      data.nutrition
+        ..calories = edited.nutrition.calories
+        ..protein = edited.nutrition.protein
+        ..carbohydrates = edited.nutrition.carbohydrates
+        ..fat = edited.nutrition.fat
+        ..fiber = edited.nutrition.fiber;
+
+      _syncTextController(_titleController, data.title);
+      _syncTextController(_servingsController, data.servings.toString());
+      _syncTextController(_prepController, data.prepTime?.toString() ?? '');
+      _syncTextController(_cookController, data.cookTime?.toString() ?? '');
+      _syncTextController(_tipsController, data.tips);
+    });
+  }
+
+  Future<void> _editWithAssistant() async {
+    if (_data == null || _isEditingWithAssistant) return;
+
+    setState(() => _isEditingWithAssistant = true);
+    try {
+      final previous = snapshotEditableRecipeFormData(_data!);
+      final result = await showRecipeEditAssistantSheet(
+        context,
+        recipe: _data!,
+      );
+      if (!mounted || result == null) return;
+
+      _applyAssistantEdit(result.formData);
+
+      final l10n = context.l10n;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(l10n.editRecipeAssistantApplied),
+            action: SnackBarAction(
+              label: l10n.editRecipeAssistantUndo,
+              onPressed: () {
+                if (mounted) _applyAssistantEdit(previous);
+              },
+            ),
+          ),
+        );
+
+      if (result.adjustedAllergens.isNotEmpty) {
+        await _showAllergenAdjustments(result.adjustedAllergens);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isEditingWithAssistant = false);
+      }
+    }
   }
 
   Future<void> _generateNutritionWithAssistant() async {
@@ -380,51 +520,60 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
     final formAsync = ref.watch(recipeFormProvider(widget.recipeId));
     final canEdit = ref.watch(canEditOfflineProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.recipeId == null ? l10n.newRecipeTitle : l10n.editRecipeTitle,
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: () => context.pop(),
-        ),
-        actions: [
-          formAsync.maybeWhen(
-            data: (state) => state.isSaving
-                ? const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                : TextButton(
-                    onPressed: canEdit ? _save : null,
-                    child: Text(l10n.save),
-                  ),
-            orElse: () => const SizedBox.shrink(),
+    return PopScope(
+      canPop: _forcePop || !_hasUnsavedChanges(),
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        await _handleClose();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            widget.recipeId == null
+                ? l10n.newRecipeTitle
+                : l10n.editRecipeTitle,
           ),
-        ],
-      ),
-      body: formAsync.when(
-        data: (state) {
-          if (!_initialized) {
-            _initFrom(state.data);
-            if (state.adjustedAllergens.isNotEmpty) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) {
-                  _showAllergenAdjustments(state.adjustedAllergens);
-                }
-              });
+          leading: IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: _handleClose,
+          ),
+          actions: [
+            formAsync.maybeWhen(
+              data: (state) => state.isSaving
+                  ? const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : TextButton(
+                      onPressed: canEdit ? _save : null,
+                      child: Text(l10n.save),
+                    ),
+              orElse: () => const SizedBox.shrink(),
+            ),
+          ],
+        ),
+        body: formAsync.when(
+          data: (state) {
+            if (!_initialized) {
+              _initFrom(state.data);
+              if (state.adjustedAllergens.isNotEmpty) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) {
+                    _showAllergenAdjustments(state.adjustedAllergens);
+                  }
+                });
+              }
             }
-          }
-          return _buildForm(context, state.error, canEdit: canEdit);
-        },
-        loading: () => const RecipeDetailSkeleton(),
-        error: (error, _) =>
-            Center(child: Text(l10n.errorWithMessage('$error'))),
+            return _buildForm(context, state.error, canEdit: canEdit);
+          },
+          loading: () => const RecipeDetailSkeleton(),
+          error: (error, _) =>
+              Center(child: Text(l10n.errorWithMessage('$error'))),
+        ),
       ),
     );
   }
@@ -526,8 +675,10 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
                               ? null
                               : data.existingPhotoPath,
                           isModerating: _isModeratingPhoto,
+                          isEditingWithAssistant: _isEditingWithAssistant,
                           onPick: _pickPhoto,
                           onRemove: _removePhoto,
+                          onEditWithAssistant: _editWithAssistant,
                         ),
                         const SizedBox(height: 16),
                         TextFormField(
@@ -1042,15 +1193,19 @@ class _PhotoSection extends ConsumerWidget {
     required this.localPreview,
     required this.existingPhotoPath,
     required this.isModerating,
+    required this.isEditingWithAssistant,
     required this.onPick,
     required this.onRemove,
+    required this.onEditWithAssistant,
   });
 
   final Uint8List? localPreview;
   final String? existingPhotoPath;
   final bool isModerating;
+  final bool isEditingWithAssistant;
   final VoidCallback onPick;
   final VoidCallback onRemove;
+  final VoidCallback onEditWithAssistant;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1101,18 +1256,30 @@ class _PhotoSection extends ConsumerWidget {
             child: const Center(child: Icon(Icons.add_a_photo, size: 40)),
           ),
         const SizedBox(height: 8),
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             FilledButton.tonalIcon(
+              key: const ValueKey('recipe-form-choose-photo'),
               onPressed: isModerating ? null : onPick,
               icon: const Icon(Icons.photo_library_outlined),
               label: Text(l10n.choosePhoto),
             ),
-            if (preview != null && !isModerating) ...[
-              const SizedBox(width: 8),
+            if (preview != null && !isModerating)
               TextButton(onPressed: onRemove, child: Text(l10n.remove)),
-            ],
           ],
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            key: const ValueKey('recipe-form-edit-with-assistant'),
+            onPressed: isEditingWithAssistant ? null : onEditWithAssistant,
+            icon: const Icon(Icons.auto_awesome_outlined),
+            label: Text(l10n.editRecipeWithAssistant),
+          ),
         ),
       ],
     );

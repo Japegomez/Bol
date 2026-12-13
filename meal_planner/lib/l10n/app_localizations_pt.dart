@@ -1753,11 +1753,11 @@ class AppLocalizationsPt extends AppLocalizations {
       'Siga os seus cozinheiros favoritos a partir do perfil e consulte as suas últimas receitas premindo o botão de Seguidos.';
 
   @override
-  String get onboardingStep10Title => 'O seu perfil, alergias e casa';
+  String get onboardingStep10Title => 'O seu perfil, preferências e casa';
 
   @override
   String get onboardingStep10Body =>
-      'Edite o seu nome e foto, e configure as suas alergias e intolerâncias para que o assistente de receitas as respeite. Na secção A minha casa pode planear com a família em tempo real. A partir daqui também muda o idioma e o modo escuro.';
+      'Edite o seu nome e foto, configure as suas alergias e intolerâncias e personalize as suas preferências de cozinha para que o assistente de receitas se adapte a si. Na secção A minha casa pode planear com a família em tempo real. A partir daqui também muda o idioma e o modo escuro.';
 
   @override
   String get createRecipeOptionsTitle => 'Criar receita';
@@ -2276,4 +2276,42 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get mapZoomResetTooltip => 'Repor zoom';
+
+  @override
+  String get editRecipeWithAssistant => 'Editar receita com assistente';
+
+  @override
+  String get editRecipeAssistantTitle => 'Editar receita com o assistente';
+
+  @override
+  String get editRecipeAssistantDescription =>
+      'Escreve ou dita qualquer alteração que queiras fazer na receita (título, doses, tempos, origem, etiquetas, ingredientes, passos, dicas ou nutrição).';
+
+  @override
+  String get editRecipeAssistantHint =>
+      'Ex.: muda para 6 doses, substitui o leite por bebida de aveia, coloca origem Astúrias…';
+
+  @override
+  String get editRecipeAssistantApply => 'Aplicar alterações';
+
+  @override
+  String get editRecipeAssistantBlocking =>
+      'O assistente está a editar a tua receita…';
+
+  @override
+  String get editRecipeAssistantApplied =>
+      'Receita atualizada com o assistente';
+
+  @override
+  String get editRecipeAssistantUndo => 'Desfazer';
+
+  @override
+  String get discardRecipeChangesTitle => 'Descartar as alterações?';
+
+  @override
+  String get discardRecipeChangesMessage =>
+      'Se saíres agora, as alterações não guardadas desta receita serão perdidas.';
+
+  @override
+  String get discardRecipeChangesConfirm => 'Descartar';
 }

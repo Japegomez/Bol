@@ -62,6 +62,7 @@ const onboardingTourSteps = <OnboardingTourStep>[
     targets: [
       OnboardingTarget.profileEditTile,
       OnboardingTarget.profileAllergiesTile,
+      OnboardingTarget.profileCookingPreferencesTile,
       OnboardingTarget.profileHouseholdTile,
     ],
   ),

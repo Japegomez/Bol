@@ -1,6 +1,7 @@
 import 'package:meal_planner/core/locale/localized_data.dart';
 import 'package:meal_planner/features/recipes/domain/recipe_form_data.dart';
 import 'package:meal_planner/features/recipes/domain/unit_mappings.dart';
+import 'package:meal_planner/features/regions/domain/spain_regions.dart';
 
 NutritionFormData nutritionFromAssistantJson(Map<String, dynamic> json) {
   return NutritionFormData(
@@ -42,6 +43,181 @@ RecipeFormData recipeFromAssistantJson(Map<String, dynamic> json) {
   );
 }
 
+RecipeOrigin? originFromAssistantJson(dynamic raw) {
+  if (raw is! Map) return null;
+  final map = Map<String, dynamic>.from(raw);
+  final communityCode = map['communityCode']?.toString().trim().toUpperCase();
+  final provinceCodeRaw = map['provinceCode']?.toString().trim().toUpperCase();
+  final provinceCode = (provinceCodeRaw == null || provinceCodeRaw.isEmpty)
+      ? null
+      : provinceCodeRaw;
+  final locality = map['locality']?.toString();
+  return RecipeOrigin.fromCodes(
+    communityCode,
+    provinceCode,
+    locality: locality,
+  );
+}
+
+/// Maps tags returned by `edit_recipe`, preserving both suggested keys and
+/// custom user tags.
+List<String> editedTagsFromAssistantJson(dynamic raw) {
+  if (raw is! List) return [];
+  final tags = <String>[];
+  for (final entry in raw) {
+    if (entry is! String) continue;
+    final trimmed = entry.trim();
+    if (trimmed.isEmpty) continue;
+    tags.add(trimmed);
+  }
+  return sortedRecipeTags(tags);
+}
+
+/// Maps a full recipe returned by `edit_recipe` into editable [RecipeFormData].
+///
+/// Unlike [recipeFromAssistantJson], preserves explicit ingredient names (no
+/// generic oil rewriting or cooking-water filtering), custom tags, and origin.
+RecipeFormData editedRecipeFromAssistantJson(Map<String, dynamic> json) {
+  final steps = stepsFromAssistantJson(json['steps']);
+  final tags = editedTagsFromAssistantJson(json['tags']);
+  final title = (json['title'] as String? ?? '').trim();
+  final tips = (json['tips'] as String? ?? '').trim();
+  final ingredients = ingredientsFromAssistantJson(
+    json['ingredients'],
+    normalizeGenericOil: false,
+    filterCookingWater: false,
+  );
+
+  return RecipeFormData(
+    title: title,
+    servings: _parseServings(json['servings']),
+    prepTime: _parseOptionalInt(json['prepTime']),
+    cookTime: _parseOptionalInt(json['cookTime']),
+    origin: originFromAssistantJson(json['origin']),
+    tags: tags,
+    ingredients: ingredients.isEmpty ? [IngredientFormItem()] : ingredients,
+    steps: steps.isEmpty ? [StepFormItem()] : steps,
+    nutrition: nutritionFromAssistantJson(
+      Map<String, dynamic>.from(json['nutrition'] as Map? ?? const {}),
+    ),
+    tips: tips,
+  );
+}
+
+/// Deep copy of editable fields with fresh row keys (used for Undo).
+RecipeFormData snapshotEditableRecipeFormData(RecipeFormData source) {
+  return RecipeFormData(
+    title: source.title,
+    servings: source.servings,
+    prepTime: source.prepTime,
+    cookTime: source.cookTime,
+    origin: source.origin,
+    tags: List<String>.from(source.tags),
+    ingredients: [
+      for (final item in source.ingredients)
+        IngredientFormItem(
+          name: item.name,
+          quantity: item.quantity,
+          unit: item.unit,
+          category: item.category,
+          customUnit: item.customUnit,
+          useCustomUnit: item.useCustomUnit,
+          isOptional: item.isOptional,
+          isIncluded: item.isIncluded,
+          isToTaste: item.isToTaste,
+        ),
+    ],
+    steps: [
+      for (final step in source.steps)
+        StepFormItem(
+          description: step.description,
+          isOptional: step.isOptional,
+        ),
+    ],
+    nutrition: NutritionFormData(
+      calories: source.nutrition.calories,
+      protein: source.nutrition.protein,
+      carbohydrates: source.nutrition.carbohydrates,
+      fat: source.nutrition.fat,
+      fiber: source.nutrition.fiber,
+    ),
+    tips: source.tips,
+    isPublic: source.isPublic,
+    existingPhotoPath: source.existingPhotoPath,
+    removePhoto: source.removePhoto,
+    pendingPhoto: source.pendingPhoto,
+    forkedFromId: source.forkedFromId,
+  );
+}
+
+bool recipeFormHasUnsavedChanges({
+  required RecipeFormData current,
+  required RecipeFormData original,
+}) {
+  if (current.title.trim() != original.title.trim()) return true;
+  if (current.servings != original.servings) return true;
+  if (current.prepTime != original.prepTime) return true;
+  if (current.cookTime != original.cookTime) return true;
+  if (current.origin != original.origin) return true;
+  if (current.tips.trim() != original.tips.trim()) return true;
+  if (current.isPublic != original.isPublic) return true;
+  if (current.removePhoto != original.removePhoto) return true;
+  if (current.existingPhotoPath != original.existingPhotoPath) return true;
+  if (current.pendingPhoto?.path != original.pendingPhoto?.path) return true;
+  if (!_sameStringLists(current.tags, original.tags)) return true;
+  if (!_sameIngredients(current.ingredients, original.ingredients)) {
+    return true;
+  }
+  if (!_sameSteps(current.steps, original.steps)) return true;
+  if (current.nutrition.calories != original.nutrition.calories ||
+      current.nutrition.protein != original.nutrition.protein ||
+      current.nutrition.carbohydrates != original.nutrition.carbohydrates ||
+      current.nutrition.fat != original.nutrition.fat ||
+      current.nutrition.fiber != original.nutrition.fiber) {
+    return true;
+  }
+  return false;
+}
+
+bool _sameStringLists(List<String> a, List<String> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+bool _sameIngredients(List<IngredientFormItem> a, List<IngredientFormItem> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    final left = a[i];
+    final right = b[i];
+    if (left.name.trim() != right.name.trim() ||
+        left.quantity != right.quantity ||
+        left.unit != right.unit ||
+        left.category != right.category ||
+        left.customUnit.trim() != right.customUnit.trim() ||
+        left.useCustomUnit != right.useCustomUnit ||
+        left.isOptional != right.isOptional ||
+        left.isIncluded != right.isIncluded ||
+        left.isToTaste != right.isToTaste) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool _sameSteps(List<StepFormItem> a, List<StepFormItem> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i].description.trim() != b[i].description.trim() ||
+        a[i].isOptional != b[i].isOptional) {
+      return false;
+    }
+  }
+  return true;
+}
+
 String detectedLangFromAssistantJson(Map<String, dynamic> json) {
   final lang = (json['detectedLang'] as String? ?? '').trim().toLowerCase();
   if (lang.isEmpty) return 'es';
@@ -51,6 +227,8 @@ String detectedLangFromAssistantJson(Map<String, dynamic> json) {
 List<IngredientFormItem> ingredientsFromAssistantJson(
   dynamic raw, {
   bool usesFryingOil = false,
+  bool normalizeGenericOil = true,
+  bool filterCookingWater = true,
 }) {
   if (raw is! List) return [];
 
@@ -58,13 +236,15 @@ List<IngredientFormItem> ingredientsFromAssistantJson(
       .whereType<Map<Object?, Object?>>()
       .map((entry) {
         final map = Map<String, dynamic>.from(entry);
-        final name = _formatIngredientName(
-          normalizeAssistantOilName(
-            map['name'] as String? ?? '',
-            usesFryingOil: usesFryingOil,
-          ),
-        );
-        if (name.isEmpty || _isCookingWaterIngredient(name)) return null;
+        final rawName = map['name'] as String? ?? '';
+        final normalizedName = normalizeGenericOil
+            ? normalizeAssistantOilName(rawName, usesFryingOil: usesFryingOil)
+            : rawName;
+        final name = _formatIngredientName(normalizedName);
+        if (name.isEmpty ||
+            (filterCookingWater && _isCookingWaterIngredient(name))) {
+          return null;
+        }
 
         final isToTaste = map['isToTaste'] == true;
         final rawUnit = map['unit'] as String?;

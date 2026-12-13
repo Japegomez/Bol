@@ -45,6 +45,11 @@ void main() {
         expect(publicRect.center.dy, closeTo(prepRect.center.dy, 1.5));
         expect(cookRect.left, closeTo(prepRect.left, 0.5));
         expect(cookRect.top, greaterThan(prepRect.bottom));
+
+        final publicLabel = tester.getRect(find.text('Pública'));
+        expect(publicRect.width, greaterThanOrEqualTo(publicLabel.width));
+        expect(publicRect.height, greaterThanOrEqualTo(publicLabel.height));
+        expect(tester.takeException(), isNull);
       },
     );
 

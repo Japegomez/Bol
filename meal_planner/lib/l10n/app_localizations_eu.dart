@@ -1750,11 +1750,11 @@ class AppLocalizationsEu extends AppLocalizations {
       'Jarraitu zure sukaldari gogokoenak haien profiletik eta kontsultatu beraien azken errezetak Jarraituak botoia sakatuz.';
 
   @override
-  String get onboardingStep10Title => 'Zure profila, alergiak eta etxea';
+  String get onboardingStep10Title => 'Zure profila, hobespenak eta etxea';
 
   @override
   String get onboardingStep10Body =>
-      'Editatu zure izena eta argazkia, eta konfiguratu zure alergiak eta intolerantziak errezeta-laguntzaileak errespetatu ditzan. Nire etxea atalean zure familiarekin denbora errealean planifikatu dezakezu. Hemen hizkuntza eta modu iluna ere aldatzen dituzu.';
+      'Editatu zure izena eta argazkia, konfiguratu zure alergiak eta intolerantziak eta pertsonalizatu zure sukaldaritza-hobespenak errezeta-laguntzailea zuretzat egokitu dadin. Nire etxea atalean zure familiarekin denbora errealean planifikatu dezakezu. Hemen hizkuntza eta modu iluna ere aldatzen dituzu.';
 
   @override
   String get createRecipeOptionsTitle => 'Errezeta sortu';
@@ -2273,4 +2273,42 @@ class AppLocalizationsEu extends AppLocalizations {
 
   @override
   String get mapZoomResetTooltip => 'Berrezarri zooma';
+
+  @override
+  String get editRecipeWithAssistant => 'Editatu errezeta laguntzailearekin';
+
+  @override
+  String get editRecipeAssistantTitle => 'Editatu errezeta laguntzailearekin';
+
+  @override
+  String get editRecipeAssistantDescription =>
+      'Idatzi edo diktatu errezetan egin nahi duzun edozein aldaketa (izenburua, errazioak, denborak, jatorria, etiketak, osagaiak, urratsak, aholkuak edo nutrizioa).';
+
+  @override
+  String get editRecipeAssistantHint =>
+      'Adib.: aldatu 6 erraziotara, ordezkatu esnea olo-edariarekin, jarri Asturias jatorri gisa…';
+
+  @override
+  String get editRecipeAssistantApply => 'Aplikatu aldaketak';
+
+  @override
+  String get editRecipeAssistantBlocking =>
+      'Laguntzailea zure errezeta editatzen ari da…';
+
+  @override
+  String get editRecipeAssistantApplied =>
+      'Errezeta laguntzailearekin eguneratu da';
+
+  @override
+  String get editRecipeAssistantUndo => 'Desegin';
+
+  @override
+  String get discardRecipeChangesTitle => 'Aldaketak baztertu?';
+
+  @override
+  String get discardRecipeChangesMessage =>
+      'Orain irteten bazara, errezetaren gorde gabeko aldaketak galduko dira.';
+
+  @override
+  String get discardRecipeChangesConfirm => 'Baztertu';
 }

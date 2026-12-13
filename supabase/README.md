@@ -163,6 +163,7 @@ npx supabase secrets set LLM_MODEL=gemini-3.5-flash --project-ref hxtynisikjpwlv
 | `LLM_API_KEY` | — | API key del proveedor (obligatorio) |
 | `LLM_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai/` | Endpoint OpenAI-compatible |
 | `LLM_MODEL` | `gemini-3.5-flash-lite` | Modelo a invocar (`gemini-3.5-flash` si quieres más calidad) |
+| `LLM_FALLBACK_MODELS` | `gemini-3.5-flash,gemini-2.0-flash` (si el endpoint es Gemini) | Lista separada por comas. Si el modelo principal responde 503/500/404, la función prueba el siguiente en el mismo `LLM_BASE_URL`/`LLM_API_KEY`. |
 | `LLM_MAX_TOKENS` | `8192` (receta) / `4096` (nutrición) | Opcional; límite de tokens de salida |
 
 Para cambiar de proveedor, solo actualiza estos secrets; el código de la función y la app no cambian.

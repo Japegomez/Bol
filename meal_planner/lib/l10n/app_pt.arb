@@ -572,8 +572,8 @@
   "onboardingStep8Body": "Pesquise receitas de outros utilizadores por nome ou etiquetas. Avalie-as e guarde-as no seu livro.",
   "onboardingStep9Title": "Os seus cozinheiros seguidos",
   "onboardingStep9Body": "Siga os seus cozinheiros favoritos a partir do perfil e consulte as suas últimas receitas premindo o botão de Seguidos.",
-  "onboardingStep10Title": "O seu perfil, alergias e casa",
-  "onboardingStep10Body": "Edite o seu nome e foto, e configure as suas alergias e intolerâncias para que o assistente de receitas as respeite. Na secção A minha casa pode planear com a família em tempo real. A partir daqui também muda o idioma e o modo escuro.",
+  "onboardingStep10Title": "O seu perfil, preferências e casa",
+  "onboardingStep10Body": "Edite o seu nome e foto, configure as suas alergias e intolerâncias e personalize as suas preferências de cozinha para que o assistente de receitas se adapte a si. Na secção A minha casa pode planear com a família em tempo real. A partir daqui também muda o idioma e o modo escuro.",
 
   "createRecipeOptionsTitle": "Criar receita",
   "createRecipeManual": "Criar manualmente",
@@ -756,5 +756,16 @@
   "recipeCategoriesSection": "Categorias",
   "mapZoomInTooltip": "Aproximar",
   "mapZoomOutTooltip": "Afastar",
-  "mapZoomResetTooltip": "Repor zoom"
+  "mapZoomResetTooltip": "Repor zoom",
+  "editRecipeWithAssistant": "Editar receita com assistente",
+  "editRecipeAssistantTitle": "Editar receita com o assistente",
+  "editRecipeAssistantDescription": "Escreve ou dita qualquer alteração que queiras fazer na receita (título, doses, tempos, origem, etiquetas, ingredientes, passos, dicas ou nutrição).",
+  "editRecipeAssistantHint": "Ex.: muda para 6 doses, substitui o leite por bebida de aveia, coloca origem Astúrias…",
+  "editRecipeAssistantApply": "Aplicar alterações",
+  "editRecipeAssistantBlocking": "O assistente está a editar a tua receita…",
+  "editRecipeAssistantApplied": "Receita atualizada com o assistente",
+  "editRecipeAssistantUndo": "Desfazer",
+  "discardRecipeChangesTitle": "Descartar as alterações?",
+  "discardRecipeChangesMessage": "Se saíres agora, as alterações não guardadas desta receita serão perdidas.",
+  "discardRecipeChangesConfirm": "Descartar"
 }
