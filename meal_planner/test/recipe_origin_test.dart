@@ -170,7 +170,12 @@ void main() {
       ),
     );
 
-    final mapTopLeft = tester.getTopLeft(find.byType(CustomPaint).last);
+    final mapTopLeft = tester.getTopLeft(
+      find.descendant(
+        of: find.byType(InteractiveViewer),
+        matching: find.byType(CustomPaint),
+      ),
+    );
     await tester.tapAt(mapTopLeft + _anchor('AN') / 2);
     expect(tapped, 'AN');
   });
@@ -195,7 +200,12 @@ void main() {
       ),
     );
 
-    final box = tester.getRect(find.byType(CustomPaint).last);
+    final box = tester.getRect(
+      find.descendant(
+        of: find.byType(InteractiveViewer),
+        matching: find.byType(CustomPaint),
+      ),
+    );
     final data = spainCommunityProvinceMaps['AN']!;
     final scale = math.min(box.width / data.width, box.height / data.height);
     final dx = (box.width - data.width * scale) / 2;
@@ -205,6 +215,86 @@ void main() {
       box.topLeft + Offset(dx + anchor[0] * scale, dy + anchor[1] * scale),
     );
     expect(tapped, 'J');
+  });
+
+  testWidgets('SpainRegionMap supports zoom in, zoom out, and reset', (
+    tester,
+  ) async {
+    String? tapped;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('es'),
+        home: Scaffold(
+          body: SizedBox(
+            width: spainMapWidth / 2,
+            child: SpainRegionMap(
+              counts: const {'MD': 3},
+              onCommunityTap: (code) => tapped = code,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final viewer = tester.widget<InteractiveViewer>(
+      find.byType(InteractiveViewer),
+    );
+    final controller = viewer.transformationController!;
+    expect(controller.value.getMaxScaleOnAxis(), closeTo(1.0, 0.001));
+    expect(find.byKey(const ValueKey('map-zoom-reset')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('map-zoom-in')));
+    await tester.pumpAndSettle();
+    expect(controller.value.getMaxScaleOnAxis(), greaterThan(1.4));
+    expect(find.byKey(const ValueKey('map-zoom-reset')), findsOneWidget);
+
+    // Tapping center of the map while zoomed still resolves a community.
+    final center = tester.getCenter(find.byType(InteractiveViewer));
+    await tester.tapAt(center);
+    expect(tapped, isNotNull);
+
+    await tester.tap(find.byKey(const ValueKey('map-zoom-reset')));
+    await tester.pumpAndSettle();
+    expect(controller.value.getMaxScaleOnAxis(), closeTo(1.0, 0.001));
+    expect(find.byKey(const ValueKey('map-zoom-reset')), findsNothing);
+  });
+
+  testWidgets('SpainCommunityProvinceMap supports zoom in, out, and reset', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: Locale('es'),
+        home: Scaffold(
+          body: SizedBox(
+            width: 500,
+            child: SpainCommunityProvinceMap(
+              communityCode: 'AN',
+              counts: {'J': 3, 'SE': 1},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final viewer = tester.widget<InteractiveViewer>(
+      find.byType(InteractiveViewer),
+    );
+    final controller = viewer.transformationController!;
+    expect(controller.value.getMaxScaleOnAxis(), closeTo(1.0, 0.001));
+
+    await tester.tap(find.byKey(const ValueKey('map-zoom-in')));
+    await tester.pumpAndSettle();
+    final zoomedScale = controller.value.getMaxScaleOnAxis();
+    expect(zoomedScale, greaterThan(1.4));
+
+    await tester.tap(find.byKey(const ValueKey('map-zoom-out')));
+    await tester.pumpAndSettle();
+    expect(controller.value.getMaxScaleOnAxis(), closeTo(1.0, 0.001));
   });
 
   test('RegionRecipeCounts aggregates provinces into communities', () {

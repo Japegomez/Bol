@@ -14,15 +14,14 @@ export type QuotaCheckResult =
 type CorsHeaders = Record<string, string>;
 
 /**
- * Client IP, preferring headers the edge sets itself. The left-most
- * X-Forwarded-For hop is client-controlled (spoofable to dodge per-IP quota),
- * so use the right-most hop, which is the one appended by the nearest proxy.
+ * Client IP from edge-set headers only. Prefer Cloudflare's
+ * `cf-connecting-ip`. Fall back to the right-most X-Forwarded-For hop
+ * (nearest proxy). Do not trust `x-real-ip`: clients can spoof it when the
+ * CF header is absent and dodge the per-IP quota.
  */
 export function clientIpFromRequest(req: Request): string | null {
   const cfIp = req.headers.get("cf-connecting-ip")?.trim();
   if (cfIp) return cfIp;
-  const realIp = req.headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
     const hops = forwarded.split(",").map((h) => h.trim()).filter(Boolean);

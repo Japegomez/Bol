@@ -1744,11 +1744,11 @@ class AppLocalizationsIt extends AppLocalizations {
       'Segui i tuoi cuochi preferiti dal loro profilo e vedi le loro ultime ricette toccando il pulsante Seguiti.';
 
   @override
-  String get onboardingStep10Title => 'Il tuo profilo, allergie e famiglia';
+  String get onboardingStep10Title => 'Il tuo profilo, preferenze e famiglia';
 
   @override
   String get onboardingStep10Body =>
-      'Modifica nome e foto, e configura allergie e intolleranze così l\'assistente delle ricette le rispetta. Nella sezione La mia famiglia puoi pianificare con la tua famiglia in tempo reale. Da qui cambi anche lingua e modalità scura.';
+      'Modifica nome e foto, configura allergie e intolleranze e personalizza le tue preferenze di cucina così l\'assistente delle ricette si adatta a te. Nella sezione La mia famiglia puoi pianificare con la tua famiglia in tempo reale. Da qui cambi anche lingua e modalità scura.';
 
   @override
   String get createRecipeOptionsTitle => 'Crea ricetta';
@@ -2244,4 +2244,68 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get exploreRegionsNoRecipes => 'Ancora nessuna ricetta da qui';
+
+  @override
+  String get exploreCategoriesFilterChip => 'Seleziona categoria';
+
+  @override
+  String get exploreCategoriesTitle => 'Categorie';
+
+  @override
+  String get exploreCategoriesApply => 'Applica';
+
+  @override
+  String get exploreCategoriesEmpty =>
+      'Nessuna categoria disponibile al momento';
+
+  @override
+  String get recipeCategoriesSection => 'Categorie';
+
+  @override
+  String get mapZoomInTooltip => 'Ingrandisci';
+
+  @override
+  String get mapZoomOutTooltip => 'Riduci';
+
+  @override
+  String get mapZoomResetTooltip => 'Ripristina zoom';
+
+  @override
+  String get editRecipeWithAssistant => 'Modifica ricetta con l\'assistente';
+
+  @override
+  String get editRecipeAssistantTitle =>
+      'Modifica la ricetta con l\'assistente';
+
+  @override
+  String get editRecipeAssistantDescription =>
+      'Scrivi o detta qualsiasi modifica che vuoi apportare alla ricetta (titolo, porzioni, tempi, origine, tag, ingredienti, passaggi, consigli o valori nutrizionali).';
+
+  @override
+  String get editRecipeAssistantHint =>
+      'Es.: cambia a 6 porzioni, sostituisci il latte con bevanda d\'avena, imposta origine Asturie…';
+
+  @override
+  String get editRecipeAssistantApply => 'Applica modifiche';
+
+  @override
+  String get editRecipeAssistantBlocking =>
+      'L\'assistente sta modificando la tua ricetta…';
+
+  @override
+  String get editRecipeAssistantApplied =>
+      'Ricetta aggiornata con l\'assistente';
+
+  @override
+  String get editRecipeAssistantUndo => 'Annulla';
+
+  @override
+  String get discardRecipeChangesTitle => 'Scartare le modifiche?';
+
+  @override
+  String get discardRecipeChangesMessage =>
+      'Se esci ora, le modifiche non salvate di questa ricetta andranno perse.';
+
+  @override
+  String get discardRecipeChangesConfirm => 'Scarta';
 }

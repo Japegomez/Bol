@@ -1,6 +1,6 @@
 # Tareas - MealPlanner
 
-> Actualizado: 29/08/2026 — v1.3.2+14 (hotfix): alergias personalizadas, asistente con sustitutos de supermercado, fichas de receta de altura uniforme, fix Navigator offline (Sentry MEALPLANER-G)
+> Actualizado: 13/12/2026 — PR #131 follow-ups: review hardening (PopScope, `isIncluded`, speech session, mapas, alérgenos en pasos, tags `*_free`, LLM 400→json_object, cuota/IP) + docs
 > Metodología: Kanban personal. Actualizar al inicio y al final de cada sesión de trabajo.
 
 ---
@@ -11,7 +11,7 @@
 | ----------------------- | ---------- | ----------------------------------------------------------------------------- |
 | Fase 1 — Setup          | Completada | Flutter, Supabase, OAuth, CI/CD Codemagic, builds Android + iOS verificados  |
 | Fase 2 — Auth y perfiles| Completada | F1 auth, F2 perfil y F3 hogar en UI; modo individual en planificador y lista |
-| Fase 3 — Recetario      | Completada | CRUD + asistente IA (crear/adaptar receta, completar nutrición); F4–F5          |
+| Fase 3 — Recetario      | Completada | CRUD + asistente IA (crear/editar/adaptar, nutrición, etiquetas); F4–F5        |
 | Fase 4 — Planificador   | Completada | Vista semanal vertical, slots, drag-and-drop, sobras, texto libre, Realtime |
 | Fase 5 — Lista compra   | Completada | Vista agrupada, CRUD, sync planificador↔lista por `plan_slot_id`, exportación, Realtime hogar |
 | Fase 6 — Red social     | Completada | Recetas públicas, exploración, valoraciones, seguimiento, feed, perfiles públicos; **compartir por enlace** (privado token / público id) |
@@ -390,6 +390,14 @@ Variables: `--dart-define-from-file=dart_defines.json` → leídas por `lib/core
 - [x] **Asistente consciente de alergias** al crear receta (v1.3.0; adaptación supermercado + custom en v1.3.2): el cliente envía `userAllergens` del perfil; la Edge Function omite/sustituye con análogos de supermercado cuando es posible, auto-aplica etiquetas `*_free` predefinidas, señala `allergen_conflict` solo si el alérgeno es core sin sustituto, y devuelve `allergenAdjustments` (diálogo al cargar el formulario)
 - [x] **Fichas de receta de altura uniforme** (v1.3.2): `RecipeCardTagsSlot` reserva siempre la fila de etiquetas; foto cuadrada vía `IntrinsicHeight` + `AspectRatio` (recetario, explorar/feed, skeleton)
 - [x] **Fix offline dialog Navigator** (v1.3.2 / Sentry MEALPLANER-G): `Navigator.maybeOf` + post-frame al reconectar en `OfflineEntryListener`
+- [x] **Editar receta con asistente** (`edit_recipe`): botón bajo «Elegir foto»; sheet texto/dictado; apply/undo; envía siempre `userAllergens` + `cookingPreferences`; diálogo de alérgenos; snackbar de éxito con Deshacer (~4 s, `persist: false`)
+- [x] **Descartar cambios del formulario**: `PopScope(canPop: _forcePop)` siempre pasa por `_handleClose` (detecta mutaciones in-place de ingredientes/pasos/nutrición); con cambios → diálogo; sin cambios → sale
+- [x] **`isIncluded` en edición asistida**: se envía en el body, schema/mapper lo conservan y se fusiona por nombre con el estado previo de ingredientes opcionales
+- [x] **Dictado compartido**: `RecipeSpeechSession` reenvía `onStatus`/`onError` a la hoja activa (edit/dictate/prompt)
+- [x] **Badge Pública** en detalle: etiqueta propia (`_PublicRecipeBadge`) sin `FittedBox`/`Chip` compacto para que el texto no se recorte
+- [x] **Detalle / Explore / mapas / glosario**: metadata Prep/Cocción; categorías colapsables; mapas con pinch-zoom + clamp al redimensionar + reset sin inercia; filtro categorías en sheet; glosario ampliado (IT: «Spaccare (patate)»)
+- [x] **Onboarding**: paso final destaca preferencias de cocina; scrim con `Path.combine` sin bandas oscuras
+- [x] **Seguridad / review asistente** (desplegado): cuota tras validar; IP sin `x-real-ip`; 400 → reintento `json_object` antes de fallback de modelo; alérgenos también en pasos (ignora «evitar/sin»); scrub de tags `*_free` contradictorios; `tips`/`origin`/`nutrition` obligatorios (null OK); tags >50 → 400; pasos ≤1000 in/out; errores LLM transitorios no se convierten en `allergen_conflict`
 
 ### F4c — Modo cocina (rama `feature/cooking-mode`)
 
@@ -662,16 +670,12 @@ Variables: `--dart-define-from-file=dart_defines.json` → leídas por `lib/core
 
 ## Próximas tareas recomendadas
 
-1. **Validar en dispositivo** alergias personalizadas + asistente: añadir «dátiles» / «sin dátiles» → chip «sin dátiles»; crear empanada con gluten+lactosa → adapta (masa SG, queso sin lactosa) en lugar de `allergen_conflict` si hay sustituto; con lácteos estrictos → análogo vegetal.
-2. **Validar en dispositivo** fichas recetario/explorar: misma altura e imagen con y sin etiquetas; sin franja blanca bajo la foto.
-3. **Validar en dispositivo** offline → online: diálogo de limitaciones no crashea al reconectar.
-4. **Validar en dispositivo** cierre de sesión en web (Google y email): debe salir al instante sin colgarse.
-5. **Validar en dispositivo** upgrade TestFlight / Play (**v1.3.2+14**): Turnstile; Compra / Plan / Recetas; caché offline; alergias + asistente; prompt de valoración solo tras uso real.
-6. **Validar en dispositivo** assistant: dictado; foto sola / foto+texto → ficha; hint con foto; nutrición; cuotas (20/día, 5 s, tope global/IP).
-7. **Validar en dispositivo** invitación hogar: WhatsApp → App Links → unirse; rate-limit de códigos inválidos.
-8. **Validar compartir** (prueba cerrada): enlace privado token-gated → ficha → fork; revoke; caducado.
-9. **Validar scrollbar** del panel recetario en planificación (modo claro/oscuro).
-10. **Validar en dispositivo** Google Sign-In: login → entra al planner sin reiniciar la app.
-11. **Validar planner**: highlight de etiqueta al arrastrar; días pasados → diálogo + sin ingredientes en compra.
-12. **Validar modo cocina / offline cifrado** en dispositivo (arranque en frío tras unlock).
-13. **Validar en dispositivo** timeout de sesión en background (7 días) y mensajes de alérgeno concreto en conflicto/ajuste.
+1. **Mergear** PR [#131](https://github.com/Japegomez/Bol/pull/131) (`develop` → `main`) y validar tag/Codemagic.
+2. **Validar en dispositivo** editar con asistente: apply/undo, `isIncluded` de opcionales, snackbar ~4 s, alergias (también en pasos), descartar con X/atrás tras editar ingredientes sin rebuild.
+3. **Validar en dispositivo** dictado al cerrar/reabrir sheets; mapas zoom/reset/scroll a 1×; badge **Pública**; onboarding preferencias.
+4. **Validar en dispositivo** Explore: sheet de categorías, zoom en mapas, detalle Prep/Cocción y categorías colapsables.
+5. **Validar en dispositivo** assistant (crear): dictado; foto; nutrición; cuotas (inputs inválidos **no** consumen cuota).
+6. **Validar compartir** (prueba cerrada): enlace privado token-gated → ficha → fork; revoke; caducado.
+7. **Validar en dispositivo** invitación hogar: WhatsApp → App Links → unirse.
+8. **Validar planner** / modo cocina / offline cifrado en dispositivo.
+9. **Backlog seguridad** (`docs/pending-work.md`): C5 moderación en upload; migración `053` + `VALIDATE CONSTRAINT` si aún pendiente.

@@ -12,6 +12,7 @@ enum OnboardingTarget {
   exploreFeedButton,
   profileEditTile,
   profileAllergiesTile,
+  profileCookingPreferencesTile,
   profileHouseholdTile,
 }
 

@@ -1,6 +1,6 @@
 # Trabajo pendiente
 
-Última actualización: 2026-12-07. Origen: auditoría de seguridad (PR #126) y triage de Dependabot.
+Última actualización: 2026-12-13. Origen: auditoría de seguridad (PR #126), triage de Dependabot y review PR #131.
 
 ## Seguridad: hallazgos sin arreglar
 
@@ -18,7 +18,7 @@
 ## Seguridad: acciones al desplegar el PR #126
 - [ ] Aplicar la migración `053_security_audit_fixes.sql` al proyecto real.
 - [ ] Limpiar datos antiguos y ejecutar `VALIDATE CONSTRAINT` en las restricciones `NOT VALID`: `recipes_photo_url_not_absolute`, `profiles_avatar_url_allowed_host`, `user_feedback_message_max_length`.
-- [ ] Desplegar las Edge Functions modificadas (`translate-titles`, `_shared/ai_quota.ts`).
+- [x] Desplegar las Edge Functions que usan `_shared/ai_quota.ts` (`recipe-assistant`, `moderate-image`, `translate-recipe`, `translate-titles`) — hecho 13/12/2026 (parches PR #131: cuota tras validar, IP sin `x-real-ip`, fallback LLM).
 
 ## Dependencias
 - **Migrar `package:flutter/material.dart` a `material_ui`** (84 archivos; Flutter 3.50 lo depreca y `flutter analyze --fatal-infos` falla). Después, subir Flutter y quitar el pin `flutter-version: 3.44.4` de `.github/workflows/ci.yml`.

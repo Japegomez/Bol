@@ -1748,11 +1748,11 @@ class AppLocalizationsGl extends AppLocalizations {
       'Segue aos teus cociñeiros favoritos desde o seu perfil e consulta as súas últimas receitas premendo o botón de Seguidos.';
 
   @override
-  String get onboardingStep10Title => 'O teu perfil, alerxias e fogar';
+  String get onboardingStep10Title => 'O teu perfil, preferencias e fogar';
 
   @override
   String get onboardingStep10Body =>
-      'Edita o teu nome e foto, e configura as túas alerxias e intolerancias para que o asistente de receitas as respecte. Na sección O meu fogar podes planificar coa túa familia en tempo real. Desde aquí tamén cambias o idioma e o modo escuro.';
+      'Edita o teu nome e foto, configura as túas alerxias e intolerancias e personaliza as túas preferencias de cociña para que o asistente de receitas se adapte a ti. Na sección O meu fogar podes planificar coa túa familia en tempo real. Desde aquí tamén cambias o idioma e o modo escuro.';
 
   @override
   String get createRecipeOptionsTitle => 'Crear receita';
@@ -2246,4 +2246,65 @@ class AppLocalizationsGl extends AppLocalizations {
 
   @override
   String get exploreRegionsNoRecipes => 'Aínda non hai receitas de aquí';
+
+  @override
+  String get exploreCategoriesFilterChip => 'Seleccionar categoría';
+
+  @override
+  String get exploreCategoriesTitle => 'Categorías';
+
+  @override
+  String get exploreCategoriesApply => 'Aplicar';
+
+  @override
+  String get exploreCategoriesEmpty => 'Aínda non hai categorías dispoñibles';
+
+  @override
+  String get recipeCategoriesSection => 'Categorías';
+
+  @override
+  String get mapZoomInTooltip => 'Achegar';
+
+  @override
+  String get mapZoomOutTooltip => 'Afastar';
+
+  @override
+  String get mapZoomResetTooltip => 'Restablecer zoom';
+
+  @override
+  String get editRecipeWithAssistant => 'Editar receita co asistente';
+
+  @override
+  String get editRecipeAssistantTitle => 'Editar receita co asistente';
+
+  @override
+  String get editRecipeAssistantDescription =>
+      'Escribe ou dicta calquera cambio que queiras facer na receita (título, racións, tempos, orixe, etiquetas, ingredientes, pasos, consellos ou nutrición).';
+
+  @override
+  String get editRecipeAssistantHint =>
+      'Ex.: cambia a 6 racións, substitúe o leite por bebida de avea, pon orixe Asturias…';
+
+  @override
+  String get editRecipeAssistantApply => 'Aplicar cambios';
+
+  @override
+  String get editRecipeAssistantBlocking =>
+      'O asistente está editando a túa receita…';
+
+  @override
+  String get editRecipeAssistantApplied => 'Receita actualizada co asistente';
+
+  @override
+  String get editRecipeAssistantUndo => 'Desfacer';
+
+  @override
+  String get discardRecipeChangesTitle => 'Descartar os cambios?';
+
+  @override
+  String get discardRecipeChangesMessage =>
+      'Se saes agora, perderanse os cambios non gardados desta receita.';
+
+  @override
+  String get discardRecipeChangesConfirm => 'Descartar';
 }

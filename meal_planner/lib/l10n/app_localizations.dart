@@ -3333,13 +3333,13 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingStep10Title.
   ///
   /// In en, this message translates to:
-  /// **'Your profile, allergies, and household'**
+  /// **'Your profile, preferences, and household'**
   String get onboardingStep10Title;
 
   /// No description provided for @onboardingStep10Body.
   ///
   /// In en, this message translates to:
-  /// **'Edit your name and photo, and set your allergies and intolerances so the recipe assistant respects them. In the My household section you can plan with your family in real time. You can also change language and dark mode here.'**
+  /// **'Edit your name and photo, set your allergies and intolerances, and customize your cooking preferences so the recipe assistant adapts to you. In the My household section you can plan with your family in real time. You can also change language and dark mode here.'**
   String get onboardingStep10Body;
 
   /// No description provided for @createRecipeOptionsTitle.
@@ -4193,6 +4193,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No recipes from here yet'**
   String get exploreRegionsNoRecipes;
+
+  /// No description provided for @exploreCategoriesFilterChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Select category'**
+  String get exploreCategoriesFilterChip;
+
+  /// No description provided for @exploreCategoriesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get exploreCategoriesTitle;
+
+  /// No description provided for @exploreCategoriesApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get exploreCategoriesApply;
+
+  /// No description provided for @exploreCategoriesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No categories available yet'**
+  String get exploreCategoriesEmpty;
+
+  /// No description provided for @recipeCategoriesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get recipeCategoriesSection;
+
+  /// No description provided for @mapZoomInTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get mapZoomInTooltip;
+
+  /// No description provided for @mapZoomOutTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get mapZoomOutTooltip;
+
+  /// No description provided for @mapZoomResetTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset zoom'**
+  String get mapZoomResetTooltip;
+
+  /// No description provided for @editRecipeWithAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit recipe with assistant'**
+  String get editRecipeWithAssistant;
+
+  /// No description provided for @editRecipeAssistantTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit recipe with assistant'**
+  String get editRecipeAssistantTitle;
+
+  /// No description provided for @editRecipeAssistantDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Type or dictate any change you want to make to the recipe (title, servings, times, origin, tags, ingredients, steps, tips, or nutrition).'**
+  String get editRecipeAssistantDescription;
+
+  /// No description provided for @editRecipeAssistantHint.
+  ///
+  /// In en, this message translates to:
+  /// **'E.g.: change to 6 servings, swap milk for oat milk, set origin to Asturias…'**
+  String get editRecipeAssistantHint;
+
+  /// No description provided for @editRecipeAssistantApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply changes'**
+  String get editRecipeAssistantApply;
+
+  /// No description provided for @editRecipeAssistantBlocking.
+  ///
+  /// In en, this message translates to:
+  /// **'The assistant is editing your recipe…'**
+  String get editRecipeAssistantBlocking;
+
+  /// No description provided for @editRecipeAssistantApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe updated with the assistant'**
+  String get editRecipeAssistantApplied;
+
+  /// No description provided for @editRecipeAssistantUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get editRecipeAssistantUndo;
+
+  /// No description provided for @discardRecipeChangesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes?'**
+  String get discardRecipeChangesTitle;
+
+  /// No description provided for @discardRecipeChangesMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'If you leave now, unsaved changes to this recipe will be lost.'**
+  String get discardRecipeChangesMessage;
+
+  /// No description provided for @discardRecipeChangesConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get discardRecipeChangesConfirm;
 }
 
 class _AppLocalizationsDelegate

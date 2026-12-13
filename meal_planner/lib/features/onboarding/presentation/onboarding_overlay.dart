@@ -456,14 +456,15 @@ class _OnboardingScrimPainter extends CustomPainter {
       return;
     }
 
-    final scrimPath = Path()..addRect(fullRect);
+    var scrimPath = Path()..addRect(fullRect);
     for (final targetRect in targetRects) {
       final holeRect = _holeRectFor(targetRect);
-      scrimPath.addRRect(
-        RRect.fromRectAndRadius(holeRect, const Radius.circular(14)),
-      );
+      final holePath = Path()
+        ..addRRect(
+          RRect.fromRectAndRadius(holeRect, const Radius.circular(14)),
+        );
+      scrimPath = Path.combine(PathOperation.difference, scrimPath, holePath);
     }
-    scrimPath.fillType = PathFillType.evenOdd;
     canvas.drawPath(scrimPath, scrimPaint);
   }
 

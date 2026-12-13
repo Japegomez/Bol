@@ -7,6 +7,7 @@ import 'package:meal_planner/core/locale/l10n_extension.dart';
 import 'package:meal_planner/core/offline/can_edit_offline_provider.dart';
 import 'package:meal_planner/features/recipes/data/recipe_assistant_repository.dart';
 import 'package:meal_planner/features/recipes/domain/recipe_form_data.dart';
+import 'package:meal_planner/features/recipes/presentation/speech/recipe_speech_session.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_assistant_prompt_sheet.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
@@ -52,16 +53,17 @@ class _RecipeDictateSheetState<T>
     extends ConsumerState<_RecipeDictateSheet<T>> {
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
-  final _speech = SpeechToText();
+  final _speechSession = RecipeSpeechSession.instance;
 
   String? _error;
-  bool _speechReady = false;
   bool _speechUnavailable = false;
   bool _listening = false;
   bool _speechInitInFlight = false;
   bool _dictationStarting = false;
   bool _converting = false;
   String _dictationPrefix = '';
+
+  SpeechToText get _speech => _speechSession.speech;
 
   @override
   void initState() {
@@ -73,6 +75,7 @@ class _RecipeDictateSheetState<T>
 
   @override
   void dispose() {
+    _speechSession.detach(onStatus: _onSpeechStatus, onError: _onSpeechError);
     unawaited(_speech.stop());
     _controller.dispose();
     _focusNode.dispose();
@@ -83,19 +86,15 @@ class _RecipeDictateSheetState<T>
       _controller.text.trim().isNotEmpty && !_listening && !_converting;
 
   Future<bool> _ensureSpeechReady() async {
-    if (_speechReady) return true;
     if (_speechUnavailable) return false;
     if (_speechInitInFlight) return false;
 
     _speechInitInFlight = true;
+    _speechSession.attach(onStatus: _onSpeechStatus, onError: _onSpeechError);
     try {
-      final available = await _speech.initialize(
-        onError: _onSpeechError,
-        onStatus: _onSpeechStatus,
-      );
+      final available = await _speechSession.ensureInitialized();
       if (!mounted) return false;
       setState(() {
-        _speechReady = available;
         _speechUnavailable = !available;
         if (!available) {
           _error = context.l10n.recipeAssistantSpeechUnavailable;
@@ -105,7 +104,6 @@ class _RecipeDictateSheetState<T>
     } catch (_) {
       if (!mounted) return false;
       setState(() {
-        _speechReady = false;
         _speechUnavailable = true;
         _error = context.l10n.recipeAssistantSpeechUnavailable;
       });

@@ -25,6 +25,8 @@ import 'package:meal_planner/features/recipes/presentation/recipe_share_provider
 import 'package:meal_planner/features/recipes/presentation/share_recipe.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_app_bar_title.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_assistant_prompt_sheet.dart';
+import 'package:meal_planner/features/recipes/presentation/widgets/recipe_categories_dropdown.dart';
+import 'package:meal_planner/features/recipes/presentation/widgets/recipe_metadata_summary.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_step_text.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/translation_status_banner.dart';
 import 'package:meal_planner/features/regions/domain/spain_regions.dart';
@@ -743,39 +745,16 @@ class _RecipeDetailBodyState extends ConsumerState<_RecipeDetailBody> {
                   ),
                   if (widget.isTranslated || widget.translationFailed)
                     const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 16,
-                    runSpacing: 8,
-                    children: [
-                      _InfoChip(
-                        icon: Icons.people_outline,
-                        label: l10n.servingsCount(widget.servings),
-                      ),
-                      if (_isPublic)
-                        Chip(
-                          avatar: Icon(
-                            Icons.public,
-                            size: 16,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          label: Text(l10n.publicBadge),
-                        ),
-                      if (widget.prepTime != null)
-                        _InfoChip(
-                          icon: Icons.timer_outlined,
-                          label: l10n.prepTimeMin(widget.prepTime!),
-                        ),
-                      if (widget.cookTime != null)
-                        _InfoChip(
-                          icon: Icons.local_fire_department_outlined,
-                          label: l10n.cookTimeMin(widget.cookTime!),
-                        ),
-                      if (widget.origin case final origin?)
-                        _InfoChip(
-                          icon: Icons.place_outlined,
-                          label: origin.displayName,
-                        ),
-                    ],
+                  RecipeMetadataSummary(
+                    servingsLabel: l10n.servingsCount(widget.servings),
+                    publicBadgeLabel: _isPublic ? l10n.publicBadge : null,
+                    prepTimeLabel: widget.prepTime != null
+                        ? l10n.prepTimeMin(widget.prepTime!)
+                        : null,
+                    cookTimeLabel: widget.cookTime != null
+                        ? l10n.cookTimeMin(widget.cookTime!)
+                        : null,
+                    originLabel: widget.origin?.displayName,
                   ),
                   const SizedBox(height: 16),
                   if (!_isOwned) ...[
@@ -832,16 +811,7 @@ class _RecipeDetailBodyState extends ConsumerState<_RecipeDetailBody> {
                     ),
                   if (normalizedTags.isNotEmpty) ...[
                     const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: normalizedTags
-                          .map(
-                            (tag) =>
-                                Chip(label: Text(localizedTagLabel(l10n, tag))),
-                          )
-                          .toList(),
-                    ),
+                    RecipeCategoriesDropdown(tags: normalizedTags),
                   ],
                   const SizedBox(height: 24),
                   Text(
@@ -1029,21 +999,6 @@ class _IngredientListTile extends StatelessWidget {
             ? null
             : (value) => onIncludedChanged!(value ?? ingredient.isIncluded),
       ),
-    );
-  }
-}
-
-class _InfoChip extends StatelessWidget {
-  const _InfoChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [Icon(icon, size: 18), const SizedBox(width: 4), Text(label)],
     );
   }
 }

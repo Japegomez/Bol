@@ -96,6 +96,18 @@ class GeneratedRecipeResult {
   final List<String> adjustedAllergens;
 }
 
+class EditedRecipeResult {
+  const EditedRecipeResult({
+    required this.formData,
+    this.allergenAdjustments = const [],
+    this.adjustedAllergens = const [],
+  });
+
+  final RecipeFormData formData;
+  final List<String> allergenAdjustments;
+  final List<String> adjustedAllergens;
+}
+
 /// Thrown when the edge function reports that the requested recipe cannot be
 /// prepared without one of the user's allergens (e.g. egg in a tortilla).
 class RecipeAssistantAllergenConflictException implements Exception {
@@ -211,6 +223,80 @@ Map<String, dynamic> buildGenerateTagsBody({
   };
 }
 
+/// Builds the JSON body for `edit_recipe` (testable without network).
+Map<String, dynamic> buildEditRecipeBody({
+  required RecipeFormData recipe,
+  required String instruction,
+  List<String> userAllergens = const [],
+  CookingPreferences? cookingPreferences,
+}) {
+  final origin = recipe.origin;
+  final body = <String, dynamic>{
+    'mode': 'edit_recipe',
+    'instruction': instruction.trim(),
+    'recipe': {
+      'title': recipe.title.trim(),
+      'servings': recipe.servings < 1 ? 1 : recipe.servings,
+      'prepTime': recipe.prepTime,
+      'cookTime': recipe.cookTime,
+      'tips': recipe.tips.trim().isEmpty ? null : recipe.tips.trim(),
+      'origin': origin == null
+          ? null
+          : {
+              'communityCode': origin.communityCode,
+              'provinceCode': origin.provinceCode,
+              'locality': origin.locality,
+            },
+      'tags': [
+        for (final tag in recipe.tags)
+          if (tag.trim().isNotEmpty) tag.trim(),
+      ],
+      'ingredients': [
+        for (final item in recipe.validIngredients)
+          {
+            'name': item.name.trim(),
+            'quantity': item.isToTaste ? null : item.quantity,
+            'unit': item.isToTaste ? null : item.effectiveUnit,
+            'category': item.category,
+            'isOptional': item.isOptional,
+            'isIncluded': item.isOptional ? item.isIncluded : true,
+            'isToTaste': item.isToTaste,
+          },
+      ],
+      'steps': [
+        for (final step in recipe.validSteps)
+          {
+            'description': step.description.trim(),
+            'isOptional': step.isOptional,
+          },
+      ],
+      'nutrition': {
+        'calories': recipe.nutrition.calories,
+        'protein': recipe.nutrition.protein,
+        'carbohydrates': recipe.nutrition.carbohydrates,
+        'fat': recipe.nutrition.fat,
+        'fiber': recipe.nutrition.fiber,
+      },
+    },
+  };
+  if (userAllergens.isNotEmpty) {
+    body['userAllergens'] = userAllergens;
+  }
+  if (cookingPreferences != null) {
+    body['cookingPreferences'] = cookingPreferences.toAssistantJson();
+  }
+  return body;
+}
+
+String? validateRecipeEditInstruction(String instruction) {
+  final trimmed = instruction.trim();
+  if (trimmed.isEmpty) return recipeAssistantMissingInputKey;
+  if (trimmed.length > maxRecipeAssistantPromptLength) {
+    return recipeAssistantPromptTooLongKey;
+  }
+  return null;
+}
+
 Map<String, dynamic> buildParseIngredientsBody(String text) {
   return {'mode': 'parse_ingredients', 'text': text.trim()};
 }
@@ -262,6 +348,55 @@ class RecipeAssistantRepository {
     return GeneratedRecipeResult(
       formData: recipeFromAssistantJson(recipeJson),
       sourceLang: detectedLangFromAssistantJson(recipeJson),
+      allergenAdjustments: allergenAdjustments,
+      adjustedAllergens: adjustedAllergens,
+    );
+  }
+
+  Future<EditedRecipeResult> editRecipe({
+    required RecipeFormData recipe,
+    required String instruction,
+    List<String> userAllergens = const [],
+    CookingPreferences? cookingPreferences,
+  }) async {
+    await _ensureOnline();
+
+    final validationError = validateRecipeEditInstruction(instruction);
+    if (validationError != null) {
+      throw Exception(validationError);
+    }
+
+    final data = await _invoke(
+      body: buildEditRecipeBody(
+        recipe: recipe,
+        instruction: instruction,
+        userAllergens: userAllergens,
+        cookingPreferences: cookingPreferences,
+      ),
+      timeout: _recipeGenerationTimeout,
+    );
+
+    final recipeMap = data['recipe'];
+    if (recipeMap is! Map) {
+      throw Exception(recipeAssistantFailedKey);
+    }
+
+    final recipeJson = Map<String, dynamic>.from(recipeMap);
+    final allergenAdjustments = _parseAllergenStringList(
+      recipeJson['allergenAdjustments'],
+    );
+    final adjustedAllergens = resolveAdjustedAllergens(
+      parsedKeys: _parseAllergenStringList(recipeJson['adjustedAllergens']),
+      allergenAdjustments: allergenAdjustments,
+      userAllergens: userAllergens,
+      title: recipeJson['title']?.toString() ?? '',
+    );
+
+    return EditedRecipeResult(
+      formData: editedRecipeFromAssistantJson(
+        recipeJson,
+        previousIngredients: recipe.ingredients,
+      ),
       allergenAdjustments: allergenAdjustments,
       adjustedAllergens: adjustedAllergens,
     );

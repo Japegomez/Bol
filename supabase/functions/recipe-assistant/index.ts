@@ -92,10 +92,105 @@ const SUGGESTED_RECIPE_TAG_KEYS = [
 
 type AssistantMode =
   | "generate_recipe"
+  | "edit_recipe"
   | "generate_nutrition"
   | "generate_tags"
   | "parse_ingredients"
   | "parse_steps";
+
+type OriginInput = {
+  communityCode: string;
+  provinceCode?: string | null;
+  locality?: string | null;
+};
+
+const MAX_ORIGIN_LOCALITY_LENGTH = 80;
+
+/**
+ * Keep in sync with `meal_planner/lib/features/regions/domain/spain_regions.dart`
+ * and `supabase/migrations/054_recipe_origin.sql`.
+ */
+const SPAIN_PROVINCES_BY_COMMUNITY: Record<string, readonly string[]> = {
+  AN: ["AL", "CA", "CO", "GR", "H", "J", "MA", "SE"],
+  AR: ["HU", "TE", "Z"],
+  AS: ["O"],
+  IB: ["PM"],
+  CN: ["GC", "TF"],
+  CB: ["S"],
+  CL: ["AV", "BU", "LE", "P", "SA", "SG", "SO", "VA", "ZA"],
+  CM: ["AB", "CR", "CU", "GU", "TO"],
+  CT: ["B", "GI", "L", "T"],
+  CE: ["CE"],
+  EX: ["BA", "CC"],
+  GA: ["C", "LU", "OR", "PO"],
+  RI: ["LO"],
+  MD: ["M"],
+  ML: ["ML"],
+  MC: ["MU"],
+  NC: ["NA"],
+  PV: ["VI", "SS", "BI"],
+  VC: ["A", "CS", "V"],
+};
+
+const SPAIN_COMMUNITY_CODES = Object.keys(SPAIN_PROVINCES_BY_COMMUNITY);
+
+const SPAIN_REGIONS_PROMPT_REFERENCE = [
+  "AN=Andalucía (AL=Almería, CA=Cádiz, CO=Córdoba, GR=Granada, H=Huelva, J=Jaén, MA=Málaga, SE=Sevilla)",
+  "AR=Aragón (HU=Huesca, TE=Teruel, Z=Zaragoza)",
+  "AS=Asturias (O=Asturias)",
+  "IB=Illes Balears (PM=Illes Balears)",
+  "CN=Canarias (GC=Las Palmas, TF=Santa Cruz de Tenerife)",
+  "CB=Cantabria (S=Cantabria)",
+  "CL=Castilla y León (AV=Ávila, BU=Burgos, LE=León, P=Palencia, SA=Salamanca, SG=Segovia, SO=Soria, VA=Valladolid, ZA=Zamora)",
+  "CM=Castilla-La Mancha (AB=Albacete, CR=Ciudad Real, CU=Cuenca, GU=Guadalajara, TO=Toledo)",
+  "CT=Cataluña (B=Barcelona, GI=Girona, L=Lleida, T=Tarragona)",
+  "CE=Ceuta (CE=Ceuta)",
+  "EX=Extremadura (BA=Badajoz, CC=Cáceres)",
+  "GA=Galicia (C=A Coruña, LU=Lugo, OR=Ourense, PO=Pontevedra)",
+  "RI=La Rioja (LO=La Rioja)",
+  "MD=Comunidad de Madrid (M=Madrid)",
+  "ML=Melilla (ML=Melilla)",
+  "MC=Región de Murcia (MU=Murcia)",
+  "NC=Navarra (NA=Navarra)",
+  "PV=País Vasco (VI=Álava, SS=Gipuzkoa, BI=Bizkaia)",
+  "VC=Comunitat Valenciana (A=Alicante, CS=Castellón, V=Valencia)",
+].join("; ");
+
+function normalizeOrigin(raw: unknown): OriginInput | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const source = raw as Record<string, unknown>;
+  const rawCommunity = typeof source.communityCode === "string"
+    ? source.communityCode.trim().toUpperCase()
+    : "";
+  const provinces = SPAIN_PROVINCES_BY_COMMUNITY[rawCommunity];
+  if (!provinces) return null;
+
+  const rawProvince = typeof source.provinceCode === "string"
+    ? source.provinceCode.trim().toUpperCase()
+    : "";
+  let provinceCode: string | null = provinces.includes(rawProvince)
+    ? rawProvince
+    : null;
+  if (provinceCode === null && provinces.length === 1) {
+    provinceCode = provinces[0]!;
+  }
+
+  let locality: string | null = null;
+  if (typeof source.locality === "string") {
+    const trimmed = source.locality.trim();
+    if (trimmed.length > 0) {
+      locality = trimmed.length > MAX_ORIGIN_LOCALITY_LENGTH
+        ? trimmed.slice(0, MAX_ORIGIN_LOCALITY_LENGTH).trim()
+        : trimmed;
+    }
+  }
+
+  return {
+    communityCode: rawCommunity,
+    provinceCode,
+    locality,
+  };
+}
 
 type IngredientInput = {
   name: string;
@@ -103,6 +198,8 @@ type IngredientInput = {
   unit?: string | null;
   category?: string | null;
   isOptional?: boolean;
+  /** Optional shopping inclusion; only meaningful when isOptional is true. */
+  isIncluded?: boolean;
   isToTaste?: boolean;
 };
 
@@ -772,6 +869,53 @@ function ingredientNamesFromRecipe(result: Record<string, unknown>): string[] {
   return names;
 }
 
+function stepDescriptionsFromRecipe(result: Record<string, unknown>): string[] {
+  if (!Array.isArray(result.steps)) return [];
+  const descriptions: string[] = [];
+  for (const item of result.steps) {
+    if (!item || typeof item !== "object") continue;
+    const description = (item as Record<string, unknown>).description;
+    if (typeof description === "string" && description.trim()) {
+      descriptions.push(description.trim());
+    }
+  }
+  return descriptions;
+}
+
+/** True when the text is telling the cook to avoid/omit the allergen. */
+function textAvoidsAllergen(text: string, allergenKey: string): boolean {
+  const lower = text.toLowerCase();
+  if (
+    /\b(sin|evitar|evita|omite|omitir|quita|quitar|no\s+uses|no\s+añadas|no\s+agregues|without|avoid|omit|remove|skip)\b/i
+      .test(lower)
+  ) {
+    return true;
+  }
+  if (isCustomAllergenKey(allergenKey)) {
+    const substance = customAllergenSubstance(allergenKey);
+    if (substance && containsTerm(text, `sin ${substance}`)) return true;
+    return false;
+  }
+  const taxonomy = ALLERGEN_TAXONOMY[allergenKey];
+  if (!taxonomy) return false;
+  return (taxonomy.safeMarkers ?? []).some((marker) =>
+    containsTerm(text, marker)
+  );
+}
+
+/** True when a step looks like it adds an allergen rather than avoiding it. */
+function stepAddsAllergen(step: string, allergenKey: string): boolean {
+  if (textAvoidsAllergen(step, allergenKey)) return false;
+  if (isCustomAllergenKey(allergenKey)) {
+    const substance = customAllergenSubstance(allergenKey);
+    if (!substance) return false;
+    return containsTerm(step, substance);
+  }
+  const taxonomy = ALLERGEN_TAXONOMY[allergenKey];
+  if (!taxonomy) return false;
+  return taxonomy.unsafe.some((term) => containsTerm(step, term));
+}
+
 function ingredientViolatesAllergen(
   ingredientName: string,
   allergenKey: string,
@@ -795,23 +939,51 @@ function ingredientViolatesAllergen(
   return !hasSafe;
 }
 
-/** Returns user allergen keys still present (unadapted) in recipe ingredients. */
+/**
+ * Returns user allergen keys still present (unadapted) in recipe ingredients
+ * or in steps that instruct adding those allergens (ignoring avoid/omit wording).
+ */
 function findConflictingAllergensInRecipe(
   result: Record<string, unknown>,
   userAllergens: readonly string[],
 ): string[] {
   if (userAllergens.length === 0) return [];
   const ingredients = ingredientNamesFromRecipe(result);
-  if (ingredients.length === 0) return [];
+  const steps = stepDescriptionsFromRecipe(result);
+  if (ingredients.length === 0 && steps.length === 0) return [];
 
   const conflicting: string[] = [];
   for (const allergen of userAllergens) {
-    const hits = ingredients.some((name) =>
+    const inIngredients = ingredients.some((name) =>
       ingredientViolatesAllergen(name, allergen)
     );
-    if (hits) conflicting.push(allergen);
+    const inSteps = steps.some((step) => stepAddsAllergen(step, allergen));
+    if (inIngredients || inSteps) conflicting.push(allergen);
   }
   return conflicting;
+}
+
+/** Drop *_free tags that contradict explicit ingredients; keep custom tags. */
+function scrubContradictoryFreeTags(
+  tags: unknown,
+  result: Record<string, unknown>,
+): string[] | null {
+  if (!Array.isArray(tags)) return null;
+  const ingredients = ingredientNamesFromRecipe(result);
+  const cleaned: string[] = [];
+  for (const entry of tags) {
+    if (typeof entry !== "string") continue;
+    const tag = entry.trim();
+    if (!tag) continue;
+    if ((SIN_TAG_KEYS as readonly string[]).includes(tag)) {
+      const contradicts = ingredients.some((name) =>
+        ingredientViolatesAllergen(name, tag)
+      );
+      if (contradicts) continue;
+    }
+    cleaned.push(tag);
+  }
+  return cleaned;
 }
 
 function allergenConflictResponse(
@@ -1093,6 +1265,79 @@ const recipeSchema = {
   },
 };
 
+const editIngredientItemSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    name: { type: "string" },
+    quantity: { type: ["number", "null"] },
+    unit: { type: ["string", "null"] },
+    category: { type: "string", enum: [...INGREDIENT_CATEGORY_KEYS] },
+    isOptional: { type: "boolean" },
+    isIncluded: { type: "boolean" },
+    isToTaste: { type: "boolean" },
+  },
+  required: [
+    "name",
+    "quantity",
+    "unit",
+    "category",
+    "isOptional",
+    "isToTaste",
+  ],
+};
+
+const editOriginSchema = {
+  type: ["object", "null"],
+  additionalProperties: false,
+  properties: {
+    communityCode: { type: "string", enum: [...SPAIN_COMMUNITY_CODES] },
+    provinceCode: { type: ["string", "null"] },
+    locality: { type: ["string", "null"] },
+  },
+  required: ["communityCode", "provinceCode", "locality"],
+};
+
+const editRecipeSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    error: { type: "string", enum: ["not_a_recipe_request", "allergen_conflict"] },
+    message: { type: "string" },
+    conflictingAllergens: {
+      type: "array",
+      items: { type: "string" },
+    },
+    allergenAdjustments: {
+      type: "array",
+      items: { type: "string" },
+    },
+    adjustedAllergens: {
+      type: "array",
+      items: { type: "string" },
+    },
+    title: { type: "string" },
+    servings: { type: "integer", minimum: 1 },
+    prepTime: { type: ["integer", "null"], minimum: 0 },
+    cookTime: { type: ["integer", "null"], minimum: 0 },
+    tips: { type: ["string", "null"] },
+    origin: editOriginSchema,
+    tags: {
+      type: "array",
+      items: { type: "string" },
+    },
+    ingredients: {
+      type: "array",
+      items: editIngredientItemSchema,
+    },
+    steps: {
+      type: "array",
+      items: stepItemSchema,
+    },
+    nutrition: nutritionSchema,
+  },
+};
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -1100,18 +1345,72 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+/** Charge quota only after input validation, immediately before an LLM call. */
+async function requireAiQuota(
+  adminClient: ReturnType<typeof createClient>,
+  userId: string,
+  req: Request,
+): Promise<Response | null> {
+  const quotaResult = await enforceAiQuota(
+    adminClient,
+    userId,
+    corsHeaders,
+    req,
+  );
+  return quotaResult.ok ? null : quotaResult.response;
+}
+
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+const DEFAULT_GEMINI_FALLBACKS = [
+  "gemini-3.5-flash",
+  "gemini-2.0-flash",
+];
+
 function getLlmConfig() {
   const apiKey = Deno.env.get("LLM_API_KEY");
   const baseUrl = Deno.env.get("LLM_BASE_URL") ??
     "https://generativelanguage.googleapis.com/v1beta/openai/";
   // gemini-2.5-flash is blocked for new Google AI projects (404 NOT_FOUND).
   // Prefer gemini-3.5-flash-lite (cheap multimodal) or gemini-3.5-flash (higher quality).
-  const model = Deno.env.get("LLM_MODEL") ?? "gemini-3.5-flash-lite";
+  const model = Deno.env.get("LLM_MODEL") ?? DEFAULT_GEMINI_MODEL;
   return { apiKey, baseUrl: baseUrl.replace(/\/?$/, "/"), model };
+}
+
+function parseModelList(raw: string | undefined): string[] {
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const models: string[] = [];
+  for (const entry of raw.split(",")) {
+    const model = entry.trim();
+    if (!model || seen.has(model)) continue;
+    seen.add(model);
+    models.push(model);
+  }
+  return models;
+}
+
+/** Primary model first, then fallbacks when the current one is saturated. */
+function getLlmModels(baseUrl: string, primary: string): string[] {
+  const configuredFallbacks = parseModelList(Deno.env.get("LLM_FALLBACK_MODELS"));
+  const defaults = isGoogleGeminiEndpoint(baseUrl)
+    ? DEFAULT_GEMINI_FALLBACKS.filter((model) => model !== primary)
+    : [];
+  const fallbacks = configuredFallbacks.length > 0
+    ? configuredFallbacks.filter((model) => model !== primary)
+    : defaults;
+  return [primary, ...fallbacks];
+}
+
+function isGoogleGeminiEndpoint(baseUrl: string): boolean {
+  return baseUrl.includes("generativelanguage.googleapis.com");
 }
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isTransientLlmStatus(status: number): boolean {
+  return status === 500 || status === 502 || status === 503 || status === 504;
 }
 
 type RecipeImagePayload = { mimeType: string; base64: string };
@@ -1237,11 +1536,14 @@ function isValidIngredient(item: unknown): boolean {
   return true;
 }
 
+const MAX_STEP_DESCRIPTION_LENGTH = 1000;
+
 function isValidStep(item: unknown): boolean {
   if (!item || typeof item !== "object") return false;
   const step = item as Record<string, unknown>;
 
   return isNonEmptyString(step.description) &&
+    (step.description as string).length <= MAX_STEP_DESCRIPTION_LENGTH &&
     typeof step.isOptional === "boolean";
 }
 
@@ -1310,6 +1612,132 @@ function validateGeneratedRecipe(parsed: Record<string, unknown>): boolean {
   );
 }
 
+function isValidEditedIngredient(item: unknown): boolean {
+  if (!item || typeof item !== "object") return false;
+  const ingredient = item as Record<string, unknown>;
+
+  if (!isNonEmptyString(ingredient.name)) return false;
+  if (!isNumberOrNull(ingredient.quantity)) return false;
+  if (ingredient.unit !== null && typeof ingredient.unit !== "string") {
+    return false;
+  }
+  if (
+    typeof ingredient.category !== "string" ||
+    !(INGREDIENT_CATEGORY_KEYS as readonly string[]).includes(
+      ingredient.category,
+    )
+  ) {
+    return false;
+  }
+  if (typeof ingredient.isOptional !== "boolean") return false;
+  if (
+    ingredient.isIncluded !== undefined &&
+    typeof ingredient.isIncluded !== "boolean"
+  ) {
+    return false;
+  }
+  if (typeof ingredient.isToTaste !== "boolean") return false;
+
+  return true;
+}
+
+const MAX_EDITED_TAGS = 50;
+
+function normalizeEditedTags(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return null;
+  if (raw.length > MAX_EDITED_TAGS) return null;
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== "string") continue;
+    const trimmed = entry.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    tags.push(trimmed);
+  }
+  return tags;
+}
+
+function validateEditedRecipe(parsed: Record<string, unknown>): boolean {
+  if (parsed.error === "not_a_recipe_request") {
+    return true;
+  }
+
+  if (parsed.error === "allergen_conflict") {
+    return typeof parsed.message === "string" &&
+      parsed.message.trim().length > 0 &&
+      Array.isArray(parsed.conflictingAllergens);
+  }
+
+  if (typeof parsed.title !== "string") return false;
+  if (
+    typeof parsed.servings !== "number" ||
+    !Number.isInteger(parsed.servings) ||
+    parsed.servings < 1
+  ) {
+    return false;
+  }
+  if (!isIntegerOrNull(parsed.prepTime)) return false;
+  if (!isIntegerOrNull(parsed.cookTime)) return false;
+  // tips / origin / nutrition must be present; explicit null is allowed (clear).
+  if (!Object.prototype.hasOwnProperty.call(parsed, "tips")) return false;
+  if (parsed.tips !== null && typeof parsed.tips !== "string") return false;
+
+  if (!Object.prototype.hasOwnProperty.call(parsed, "origin")) return false;
+  if (parsed.origin === null) {
+    // explicit clear / unset
+  } else if (typeof parsed.origin === "object" && !Array.isArray(parsed.origin)) {
+    parsed.origin = normalizeOrigin(parsed.origin);
+  } else {
+    return false;
+  }
+
+  const normalizedTags = normalizeEditedTags(parsed.tags);
+  if (normalizedTags === null) return false;
+  const scrubbedTags = scrubContradictoryFreeTags(normalizedTags, parsed);
+  if (scrubbedTags === null) return false;
+  parsed.tags = scrubbedTags;
+
+  if (!Array.isArray(parsed.ingredients)) return false;
+  for (const ingredient of parsed.ingredients) {
+    if (!isValidEditedIngredient(ingredient)) return false;
+    const entry = ingredient as Record<string, unknown>;
+    if (entry.isOptional === true && entry.isIncluded === undefined) {
+      entry.isIncluded = true;
+    }
+    if (entry.isOptional !== true) {
+      entry.isIncluded = true;
+    }
+  }
+
+  if (!Array.isArray(parsed.steps)) return false;
+  for (const step of parsed.steps) {
+    if (!isValidStep(step)) return false;
+  }
+
+  if (!Object.prototype.hasOwnProperty.call(parsed, "nutrition")) return false;
+  if (parsed.nutrition === null) {
+    parsed.nutrition = {
+      calories: null,
+      protein: null,
+      carbohydrates: null,
+      fat: null,
+      fiber: null,
+    };
+  } else if (
+    typeof parsed.nutrition === "object" &&
+    !Array.isArray(parsed.nutrition)
+  ) {
+    parsed.nutrition = normalizeNutrition(
+      parsed.nutrition as Record<string, unknown>,
+    );
+  } else {
+    return false;
+  }
+
+  return true;
+}
+
 function validateAgainstSchema(
   parsed: Record<string, unknown>,
   schemaName: string,
@@ -1351,6 +1779,10 @@ function validateAgainstSchema(
 
   if (schemaName === "generated_recipe" || schema === recipeSchema) {
     return validateGeneratedRecipe(parsed);
+  }
+
+  if (schemaName === "edited_recipe" || schema === editRecipeSchema) {
+    return validateEditedRecipe(parsed);
   }
 
   if (schemaName === "recipe_tags" || schema === tagsSchema) {
@@ -1398,11 +1830,12 @@ async function callLlm(
   maxTokens = 8192,
   options: CallLlmOptions = {},
 ): Promise<Record<string, unknown>> {
-  const { apiKey, baseUrl, model } = getLlmConfig();
+  const { apiKey, baseUrl, model: primaryModel } = getLlmConfig();
   if (!apiKey) {
     throw new Error("not_configured");
   }
 
+  const models = getLlmModels(baseUrl, primaryModel);
   const configuredMax = Deno.env.get("LLM_MAX_TOKENS");
   const parsedConfiguredMax = configuredMax
     ? Number.parseInt(configuredMax, 10)
@@ -1417,156 +1850,229 @@ async function callLlm(
   const maxDelayMs = options.maxDelayMs ?? 30000;
   const fetchTimeoutMs = options.fetchTimeoutMs ?? 180000;
   const startTime = Date.now();
-  let useJsonObject = options.preferJsonObject ?? false;
+  let lastFailure: "rate_limited" | "provider_unavailable" | "llm_failed" |
+    "llm_invalid_response" = "llm_failed";
 
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const elapsedMs = Date.now() - startTime;
-    if (elapsedMs >= totalBudgetMs) {
-      throw new Error("rate_limited");
-    }
+  for (let modelIndex = 0; modelIndex < models.length; modelIndex++) {
+    const model = models[modelIndex];
+    const hasNextModel = modelIndex < models.length - 1;
+    let useJsonObject = options.preferJsonObject ?? false;
 
-    const userContent = buildUserContent(userPrompt, options.images);
-
-    const body: Record<string, unknown> = {
-      model,
-      max_tokens: effectiveMax,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userContent },
-      ],
-    };
-
-    if (options.temperature != null) {
-      body.temperature = options.temperature;
-    }
-
-    if (isCerebrasProvider(baseUrl)) {
-      body.reasoning_format = "hidden";
-    }
-
-    if (useJsonObject) {
-      body.response_format = { type: "json_object" };
-      body.messages = [
-        {
-          role: "system",
-          content:
-            `${systemPrompt}\n\nRespond with a single valid JSON object only. No markdown, no commentary.`,
-        },
-        { role: "user", content: userContent },
-      ];
-    } else {
-      body.response_format = {
-        type: "json_schema",
-        json_schema: {
-          name: schemaName,
-          schema,
-          strict: false,
-        },
-      };
-    }
-
-    const abortController = new AbortController();
-    const timeoutId = setTimeout(() => abortController.abort(), fetchTimeoutMs);
-
-    let res: Response;
-    try {
-      res = await fetch(`${baseUrl}chat/completions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify(body),
-        signal: abortController.signal,
-      });
-    } catch (error) {
-      clearTimeout(timeoutId);
-      if (error instanceof Error && error.name === "AbortError") {
-        throw new Error("rate_limited");
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const elapsedMs = Date.now() - startTime;
+      if (elapsedMs >= totalBudgetMs) {
+        throw new Error(lastFailure === "llm_failed" ? "rate_limited" : lastFailure);
       }
-      throw error;
-    } finally {
-      clearTimeout(timeoutId);
-    }
 
-    if (res.status === 429) {
-      if (attempt < maxAttempts) {
-        const retryAfterHeader = res.headers.get("retry-after");
-        const retryAfterSeconds = retryAfterHeader
-          ? Number.parseInt(retryAfterHeader, 10)
-          : NaN;
-        let delayMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
-          ? retryAfterSeconds * 1000
-          : attempt * 2000;
-        delayMs = Math.min(delayMs, maxDelayMs);
+      const userContent = buildUserContent(userPrompt, options.images);
 
-        const remainingBudget = totalBudgetMs - (Date.now() - startTime);
-        if (delayMs >= remainingBudget) {
-          throw new Error("rate_limited");
+      const body: Record<string, unknown> = {
+        model,
+        max_tokens: effectiveMax,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userContent },
+        ],
+      };
+
+      if (options.temperature != null) {
+        body.temperature = options.temperature;
+      }
+
+      if (isCerebrasProvider(baseUrl)) {
+        body.reasoning_format = "hidden";
+      }
+
+      if (useJsonObject) {
+        body.response_format = { type: "json_object" };
+        body.messages = [
+          {
+            role: "system",
+            content:
+              `${systemPrompt}\n\nRespond with a single valid JSON object only. No markdown, no commentary.`,
+          },
+          { role: "user", content: userContent },
+        ];
+      } else {
+        body.response_format = {
+          type: "json_schema",
+          json_schema: {
+            name: schemaName,
+            schema,
+            strict: false,
+          },
+        };
+      }
+
+      const remainingForAttempt = totalBudgetMs - (Date.now() - startTime);
+      if (remainingForAttempt <= 0) {
+        throw new Error(lastFailure === "llm_failed" ? "rate_limited" : lastFailure);
+      }
+      const attemptTimeoutMs = Math.min(fetchTimeoutMs, remainingForAttempt);
+
+      const abortController = new AbortController();
+      // Keep the timer alive through response body reads so total budget is enforced.
+      const timeoutId = setTimeout(() => abortController.abort(), attemptTimeoutMs);
+
+      let res: Response;
+      try {
+        res = await fetch(`${baseUrl}chat/completions`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify(body),
+          signal: abortController.signal,
+        });
+
+        if (res.status === 429 || isTransientLlmStatus(res.status)) {
+          const errText = await res.text();
+          clearTimeout(timeoutId);
+          console.error("LLM API error:", model, res.status, errText);
+          lastFailure = res.status === 429 ? "rate_limited" : "provider_unavailable";
+
+          const switchNow = hasNextModel &&
+            (isTransientLlmStatus(res.status) || attempt >= maxAttempts);
+          if (switchNow) {
+            console.warn(
+              `LLM ${model} returned ${res.status}; switching to fallback ${models[modelIndex + 1]}`,
+            );
+            break;
+          }
+
+          if (attempt < maxAttempts) {
+            const retryAfterHeader = res.headers.get("retry-after");
+            const retryAfterSeconds = retryAfterHeader
+              ? Number.parseInt(retryAfterHeader, 10)
+              : NaN;
+            const defaultDelay = res.status === 429
+              ? attempt * 2000
+              : attempt * 4000;
+            let delayMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+              ? retryAfterSeconds * 1000
+              : defaultDelay;
+            delayMs = Math.min(delayMs, maxDelayMs);
+
+            const remainingBudget = totalBudgetMs - (Date.now() - startTime);
+            if (delayMs >= remainingBudget) {
+              if (hasNextModel) {
+                console.warn(
+                  `LLM ${model} retry delay exceeds budget; switching to fallback ${models[modelIndex + 1]}`,
+                );
+                break;
+              }
+              throw new Error(lastFailure);
+            }
+
+            console.warn(
+              `LLM ${model} ${res.status} (attempt ${attempt}/${maxAttempts}), retrying in ${delayMs}ms`,
+            );
+            await sleep(delayMs);
+            continue;
+          }
+          throw new Error(lastFailure);
         }
 
-        console.warn(
-          `LLM rate limited (attempt ${attempt}/${maxAttempts}), retrying in ${delayMs}ms`,
+        if (!res.ok) {
+          const errText = await res.text();
+          clearTimeout(timeoutId);
+          console.error("LLM API error:", model, res.status, errText);
+
+          // Prefer fixing schema/format 400s on the same model before falling back.
+          const looksLikeFormatError =
+            errText.includes("json_validate_failed") ||
+            errText.includes("max completion tokens reached") ||
+            errText.includes("does not support response format") ||
+            errText.includes("json_schema") ||
+            errText.includes("response_format");
+          if (
+            !useJsonObject &&
+            attempt < maxAttempts &&
+            (looksLikeFormatError || res.status === 400)
+          ) {
+            console.warn(
+              "LLM 400/schema error; retrying with json_object mode on the same model",
+            );
+            useJsonObject = true;
+            continue;
+          }
+
+          if (hasNextModel && (res.status === 404 || res.status === 400)) {
+            console.warn(
+              `LLM ${model} returned ${res.status}; switching to fallback ${models[modelIndex + 1]}`,
+            );
+            lastFailure = "llm_failed";
+            break;
+          }
+
+          lastFailure = "llm_failed";
+          throw new Error("llm_failed");
+        }
+
+        const data = await res.json();
+        clearTimeout(timeoutId);
+        const content = getMessageContent(data);
+        const parsed = extractJsonPayload(content);
+
+        if (parsed && validateAgainstSchema(parsed, schemaName, schema)) {
+          if (model !== primaryModel) {
+            console.warn(`LLM fallback succeeded with ${model}`);
+          }
+          return parsed;
+        }
+
+        console.error(
+          "LLM invalid response content",
+          JSON.stringify({
+            model,
+            schemaName,
+            useJsonObject,
+            attempt,
+            contentLength: content.trim().length,
+            finishReason: (data as {
+              choices?: Array<{ finish_reason?: string }>;
+            })?.choices?.[0]?.finish_reason ?? null,
+          }),
         );
-        await sleep(delayMs);
-        continue;
+
+        if (!useJsonObject && attempt < maxAttempts) {
+          console.warn("Invalid LLM payload, retrying with json_object mode");
+          useJsonObject = true;
+          continue;
+        }
+
+        lastFailure = "llm_invalid_response";
+        if (hasNextModel) {
+          console.warn(
+            `LLM ${model} returned invalid JSON; switching to fallback ${models[modelIndex + 1]}`,
+          );
+          break;
+        }
+        throw new Error("llm_invalid_response");
+      } catch (error) {
+        clearTimeout(timeoutId);
+        if (error instanceof Error && error.name === "AbortError") {
+          lastFailure = "rate_limited";
+          if (hasNextModel) {
+            console.warn(`LLM timeout on ${model}, switching to fallback`);
+            break;
+          }
+          throw new Error("rate_limited");
+        }
+        throw error;
       }
-      throw new Error("rate_limited");
     }
-
-    if (!res.ok) {
-      const errText = await res.text();
-      console.error("LLM API error:", res.status, errText);
-
-      const shouldFallbackToJsonObject = !useJsonObject && attempt < maxAttempts &&
-        (
-          errText.includes("json_validate_failed") ||
-          errText.includes("max completion tokens reached") ||
-          errText.includes("does not support response format") ||
-          errText.includes("json_schema")
-        );
-
-      if (shouldFallbackToJsonObject) {
-        console.warn("JSON schema generation failed, retrying with json_object mode");
-        useJsonObject = true;
-        continue;
-      }
-
-      throw new Error("llm_failed");
-    }
-
-    const data = await res.json();
-    const content = getMessageContent(data);
-    const parsed = extractJsonPayload(content);
-
-    if (parsed && validateAgainstSchema(parsed, schemaName, schema)) {
-      return parsed;
-    }
-
-    console.error(
-      "LLM invalid response content",
-      JSON.stringify({
-        schemaName,
-        useJsonObject,
-        attempt,
-        contentLength: content.trim().length,
-        finishReason: (data as {
-          choices?: Array<{ finish_reason?: string }>;
-        })?.choices?.[0]?.finish_reason ?? null,
-      }),
-    );
-
-    if (!useJsonObject && attempt < maxAttempts) {
-      console.warn("Invalid LLM payload, retrying with json_object mode");
-      useJsonObject = true;
-      continue;
-    }
-
-    throw new Error("llm_invalid_response");
   }
 
-  throw new Error("rate_limited");
+  throw new Error(lastFailure);
 }
+
+/** Shared cooking-time instructions for generate and edit prompts. */
+const COOKING_TIME_INSTRUCTIONS = `- Make cooking times explicit in the steps. Never write a vague "cook until done": state heat level, duration in minutes, and a visual/auditory cue when it helps (colour, texture, bubbling, aroma).
+- Distinguish waiting-to-be-ready time from timed cooking. If the clock starts after a cue, say so (e.g. "when it comes to a boil, cook 8 minutes").
+- Pressure cooker / olla express / Instant Pot: NEVER just say "cook X minutes in the pressure cooker". Write two phases: (1) heat on high until the cooker starts releasing a steady stream of steam / the valve rocks or hisses / it reaches pressure (first whistle on stove-top models); (2) FROM THAT MOMENT, count the cooking time (lower the heat if needed to keep a gentle, steady steam). Then state the release method (natural rest vs. quick release) and roughly how long it takes. Example (Spanish): "Cierra la olla express y calienta a fuego alto hasta que empiece a soltar vapor de forma continua. Desde ese momento, cocina 15 minutos a fuego medio-bajo manteniendo el vapor. Retira del fuego y deja despresurizar de forma natural 10 minutos antes de abrir."
+- Apply the same pattern to other timed equipment: oven (preheat separately; start the cook time when the dish goes in), air fryer, steamer, rice cooker, slow cooker.`;
 
 const RECIPE_SYSTEM_PROMPT = `You are a recipe assistant for a meal planning app. You ONLY help users create or adapt recipes into the app's structured format.
 
@@ -1600,6 +2106,7 @@ Shared rules (all modes):
 - Mark garnish or truly optional ingredients with isOptional=true. Use isToTaste=true with null quantity/unit for "al gusto" items.
 - Include at least one non-optional, non-to-taste ingredient and at least one non-optional step.
 - Write DETAILED preparation steps: typically 6–12 for a full dish (fewer is fine for very short recipes). Each step must be a clear, actionable instruction of 2–3 sentences covering techniques, heat levels, durations, and visual cues (colour, texture, aroma) when relevant. Split complex actions into separate steps instead of merging them.
+${COOKING_TIME_INSTRUCTIONS}
 - Keep ingredient names short and concise (no preparation details in the ingredient name — put those in the steps).
 - Always use SINGULAR ingredient names, even when quantity > 1 (e.g. "Patata" for 4 units, not "Patatas"; "Ajo", not "Ajos").
 - Capitalize the first letter of every ingredient name (e.g. "Patata", not "patata").
@@ -1610,7 +2117,7 @@ Shared rules (all modes):
   - Keep specialty oils only when the dish specifically requires them (sesame, coconut, etc.).
 ${TAG_SELECTION_RULES}
 - Estimate nutritional values PER SERVING as whole integers only (no decimals): calories in kcal, macros and fiber in grams. Provide your best reasonable estimates.
-- prepTime and cookTime are in minutes; use null if unknown.
+- prepTime and cookTime are in minutes; use null if unknown. cookTime is active cooking time after the equipment is ready (for a pressure cooker: minutes under pressure, not including the time to reach pressure).
 - Do not include photo references.`;
 
 const IMAGE_ONLY_USER_PROMPT =
@@ -1864,6 +2371,88 @@ async function selectRecipeTags(input: TagSelectionInput): Promise<string[]> {
   return normalizeTags(tagsResult);
 }
 
+const EDIT_RECIPE_SYSTEM_PROMPT = `You are a recipe editing assistant for a meal planning app. Given the current state of a recipe (as JSON) and a user's edit instruction, return the COMPLETE updated recipe JSON with the requested changes applied.
+
+Editable fields:
+- title (string)
+- servings (integer >= 1)
+- prepTime (integer minutes >= 0, or null)
+- cookTime (integer minutes >= 0, or null)
+- tips (string or null)
+- origin (null, or { communityCode, provinceCode, locality } for Spanish regions)
+- tags (array of strings)
+- ingredients (array of { name, quantity, unit, category, isOptional, isToTaste })
+- steps (array of { description, isOptional })
+- nutrition ({ calories, protein, carbohydrates, fat, fiber } per serving as non-negative integers or null)
+
+Core editing rules:
+1. Apply EVERY change requested by the user accurately across any of the editable fields above.
+2. ALWAYS respect the user's allergies/intolerances and cooking preferences provided in the user message:
+   - USER ALLERGIES / INTOLERANCES are mandatory hard constraints across the ENTIRE resulting recipe (both existing and newly added ingredients). Adapt any unsafe ingredient with a commonly available supermarket safe alternative (naming it explicitly, e.g. "Queso sin lactosa", "Pasta sin gluten") and record every adaptation in "allergenAdjustments" and "adjustedAllergens". Only return allergen_conflict if a core ingredient cannot be sensibly substituted.
+   - COOKING PREFERENCES (preferred oil, frying oil, diet pattern, disliked ingredients, spice level) always apply across the resulting recipe unless the user's edit instruction explicitly overrides a preference (e.g. explicitly asking for a specific oil, spice level, or serving count). Keep the recipe's current servings unless the user asks to change servings (or the recipe is blank, in which case use defaultServings).
+3. Apply logically implied cascading updates when needed for consistency:
+   - If servings change (e.g. from 4 to 6 or "double the recipe"), scale ingredient quantities proportionally unless the user explicitly asks to change only the servings number.
+   - If an ingredient is added, removed, or substituted (including by allergies or preferences), update the steps (and tips if relevant) so the instructions match the updated ingredients.
+   - If ingredients, quantities, or servings materially change AND nutrition already had values (or the user asks to update nutrition), recalculate per-serving nutrition as whole integers. If nutrition was all null and the user did not ask to calculate nutrition, keep all nutrition fields null.
+   - If ingredients, times, or diet materially change (or the user asks to edit tags), update tags accordingly. Never add a "sin"/allergen-free tag (${SIN_TAG_KEYS.join(", ")}) unless certain; remove a "sin" tag if an added ingredient introduces that allergen.
+4. Preserve all other untouched fields faithfully whenever they do NOT conflict with the user's edit instruction, allergies, or cooking preferences: do NOT unnecessarily reword untouched steps, drop existing custom tags or custom units, or alter origin, times, tips, or title.
+5. Keep the SAME language as the existing recipe unless the user explicitly asks to translate it. If the recipe is currently blank, use the language of the user's instruction.
+6. Return the COMPLETE recipe object (not a partial diff). Include every field defined in the schema.
+7. Only return {"error":"not_a_recipe_request"} if the user's instruction is clearly unrelated to editing or working on the recipe (e.g. general chat, math homework, non-food requests). Any edit to any recipe field, scaling, translation, dietary adaptation, tone/clarity edit, or filling missing fields IS a valid request. Do not use not_a_recipe_request for allergy/dietary constraints.
+
+Field conventions:
+- Ingredients: capitalize the first letter of ingredient names; use isToTaste=true with null quantity/unit for "al gusto" / "to taste". Prefer units from [${PREDEFINED_UNITS.join(", ")}] whenever one matches, but preserve existing custom unit strings or use a custom unit when requested. Assign category from [${INGREDIENT_CATEGORY_KEYS.join(", ")}]. Preserve each ingredient's isIncluded boolean when the ingredient remains (optional shopping inclusion); default true for new ingredients.
+- Always return tips, origin, and nutrition keys (use null to clear a value; do not omit the keys).
+- Tags: for standard tags use exact keys from [${SUGGESTED_RECIPE_TAG_KEYS.join(", ")}]. Preserve existing custom tags unless asked to remove them, and allow adding custom tags if the user explicitly asks. Do not return more than ${MAX_EDITED_TAGS} tags.
+- Origin (Spain regions only): use communityCode and optional provinceCode from: ${SPAIN_REGIONS_PROMPT_REFERENCE}. Use optional locality (max ${MAX_ORIGIN_LOCALITY_LENGTH} chars) for a village/town/comarca. Set origin to null to clear or keep unset.
+- Nutrition: per serving, non-negative whole integers only (no decimals), or null.
+${COOKING_TIME_INSTRUCTIONS}
+- When rewriting or adding steps that involve timed cooking, make times explicit as above. If the user asks to use a pressure cooker / olla express, always include the bring-to-pressure cue and start the timed cook from that moment. cookTime is minutes of active cooking after the equipment is ready (under pressure for a pressure cooker).`;
+
+type EditableRecipeInput = {
+  title: string;
+  servings: number;
+  prepTime: number | null;
+  cookTime: number | null;
+  tips: string | null;
+  origin: OriginInput | null;
+  tags: string[];
+  ingredients: IngredientInput[];
+  steps: StepInput[];
+  nutrition: NutritionInput;
+};
+
+function buildEditRecipeUserPrompt(
+  recipe: EditableRecipeInput,
+  instruction: string,
+  allergenRules: string,
+  cookingPreferenceRules: string,
+): string {
+  const parts = [
+    "Current recipe (JSON):",
+    JSON.stringify(recipe, null, 2),
+    "",
+    `User edit instruction:\n${instruction}`,
+  ];
+
+  if (allergenRules) {
+    parts.push(allergenRules);
+  }
+  if (cookingPreferenceRules) {
+    parts.push(
+      cookingPreferenceRules,
+      "Note for editing an existing recipe: keep the recipe's current servings unless the user explicitly asks to change servings or the recipe has no ingredients/steps yet.",
+    );
+  }
+
+  parts.push(
+    "",
+    "Return the complete updated recipe JSON applying the user's instruction and always respecting any configured allergies and cooking preferences.",
+  );
+
+  return parts.join("\n");
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -1896,6 +2485,7 @@ Deno.serve(async (req) => {
 
     if (
       mode !== "generate_recipe" &&
+      mode !== "edit_recipe" &&
       mode !== "generate_nutrition" &&
       mode !== "generate_tags" &&
       mode !== "parse_ingredients" &&
@@ -1904,13 +2494,279 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "invalid_mode" }, 400);
     }
 
-    const quotaResult = await enforceAiQuota(
-      adminClient,
-      userId,
-      corsHeaders,
-      req,
-    );
-    if (!quotaResult.ok) return quotaResult.response;
+    if (mode === "edit_recipe") {
+      const instruction = typeof body?.instruction === "string"
+        ? body.instruction.trim()
+        : "";
+      if (!instruction) {
+        return jsonResponse({ error: "missing_input" }, 400);
+      }
+      if (instruction.length > 3000) {
+        return jsonResponse({ error: "prompt_too_long" }, 400);
+      }
+
+      const rawRecipe = body?.recipe;
+      if (!rawRecipe || typeof rawRecipe !== "object" || Array.isArray(rawRecipe)) {
+        return jsonResponse({ error: "missing_recipe_context" }, 400);
+      }
+      const rec = rawRecipe as Record<string, unknown>;
+
+      const editTitle = typeof rec.title === "string" ? rec.title.trim() : "";
+      if (editTitle.length > 200) {
+        return jsonResponse({ error: "title_too_long" }, 400);
+      }
+
+      const rawServings = Number(rec.servings);
+      const editServings = Number.isFinite(rawServings) && rawServings >= 1
+        ? Math.round(rawServings)
+        : 4;
+
+      const rawIngredients = Array.isArray(rec.ingredients) ? rec.ingredients : [];
+      if (rawIngredients.length > 100) {
+        return jsonResponse({ error: "too_many_ingredients" }, 400);
+      }
+      const editIngredients: IngredientInput[] = [];
+      for (const item of rawIngredients) {
+        if (!item || typeof item !== "object") continue;
+        const entry = item as Record<string, unknown>;
+        const name = typeof entry.name === "string" ? entry.name.trim() : "";
+        if (!name) continue;
+        if (name.length > 200) {
+          return jsonResponse({ error: "ingredient_name_too_long" }, 400);
+        }
+        const isToTaste = entry.isToTaste === true;
+        const rawQty = entry.quantity;
+        const quantity = !isToTaste && typeof rawQty === "number" && Number.isFinite(rawQty)
+          ? rawQty
+          : null;
+        const unit = !isToTaste && typeof entry.unit === "string" && entry.unit.trim()
+          ? entry.unit.trim()
+          : null;
+        const rawCategory = typeof entry.category === "string" ? entry.category.trim() : "";
+        const category = (INGREDIENT_CATEGORY_KEYS as readonly string[]).includes(rawCategory)
+          ? rawCategory
+          : "other";
+        const isOptional = entry.isOptional === true;
+        editIngredients.push({
+          name,
+          quantity,
+          unit,
+          category,
+          isOptional,
+          isIncluded: isOptional ? entry.isIncluded !== false : true,
+          isToTaste,
+        });
+      }
+
+      const rawSteps = Array.isArray(rec.steps) ? rec.steps : [];
+      if (rawSteps.length > 50) {
+        return jsonResponse({ error: "too_many_steps" }, 400);
+      }
+      const editSteps: StepInput[] = [];
+      for (const item of rawSteps) {
+        if (!item || typeof item !== "object") continue;
+        const entry = item as Record<string, unknown>;
+        const description = typeof entry.description === "string"
+          ? entry.description.trim()
+          : "";
+        if (!description) continue;
+        if (description.length > MAX_STEP_DESCRIPTION_LENGTH) {
+          return jsonResponse({ error: "step_too_long" }, 400);
+        }
+        editSteps.push({
+          description,
+          isOptional: entry.isOptional === true,
+        });
+      }
+
+      const editTips = typeof rec.tips === "string" ? rec.tips.trim() : "";
+      if (editTips.length > 2000) {
+        return jsonResponse({ error: "tips_too_long" }, 400);
+      }
+
+      if (Array.isArray(rec.tags) && rec.tags.length > MAX_EDITED_TAGS) {
+        return jsonResponse({ error: "too_many_tags" }, 400);
+      }
+      const editTags = normalizeEditedTags(rec.tags) ?? [];
+      const editOrigin = normalizeOrigin(rec.origin);
+      const editNutrition = parseExistingNutrition(rec.nutrition) ?? {
+        calories: null,
+        protein: null,
+        carbohydrates: null,
+        fat: null,
+        fiber: null,
+      };
+
+      const editableRecipe: EditableRecipeInput = {
+        title: editTitle,
+        servings: editServings,
+        prepTime: parseOptionalNonNegativeInt(rec.prepTime),
+        cookTime: parseOptionalNonNegativeInt(rec.cookTime),
+        tips: editTips.length > 0 ? editTips : null,
+        origin: editOrigin,
+        tags: editTags,
+        ingredients: editIngredients,
+        steps: editSteps,
+        nutrition: editNutrition,
+      };
+
+      if (JSON.stringify(editableRecipe).length > 30000) {
+        return jsonResponse({ error: "input_too_large" }, 400);
+      }
+
+      const userAllergens = parseUserAllergens(body);
+      const allergenRules = buildAllergenRules(userAllergens);
+      const cookingPreferences = parseCookingPreferences(body);
+      const cookingPreferenceRules = cookingPreferences
+        ? buildCookingPreferenceRules(cookingPreferences)
+        : "";
+      const userPrompt = buildEditRecipeUserPrompt(
+        editableRecipe,
+        instruction,
+        allergenRules,
+        cookingPreferenceRules,
+      );
+
+      const denied = await requireAiQuota(adminClient, userId, req);
+      if (denied) return denied;
+
+      let result = await callLlm(
+        EDIT_RECIPE_SYSTEM_PROMPT,
+        userPrompt,
+        "edited_recipe",
+        editRecipeSchema,
+        8192,
+      );
+
+      if (result.error === "not_a_recipe_request") {
+        return jsonResponse({ error: "not_a_recipe_request" }, 422);
+      }
+
+      if (result.error === "allergen_conflict") {
+        let conflicting = filterAllergenKeysAgainstUser(
+          result.conflictingAllergens,
+          userAllergens,
+        );
+        if (conflicting.length === 0) {
+          conflicting = [...userAllergens];
+        }
+        return allergenConflictResponse(
+          conflicting,
+          typeof result.message === "string" ? result.message : undefined,
+        );
+      }
+
+      // Deterministic post-check: reject (or one corrective retry) if ingredients
+      // still contain declared allergens without safe adaptation markers.
+      if (userAllergens.length > 0) {
+        let leftover = findConflictingAllergensInRecipe(result, userAllergens);
+        if (leftover.length > 0) {
+          const named = leftover.map((key) => allergenDisplayName(key)).join(", ");
+          const retryPrompt =
+            `${userPrompt}\n\nVALIDATION FAILURE: The previous edited recipe still includes unsafe ingredients for: ${named}. Adapt with supermarket-safe alternatives (name them explicitly, e.g. "Queso sin lactosa", "Masa de hojaldre sin gluten") or return allergen_conflict if a core ingredient cannot be replaced.`;
+          try {
+            result = await callLlm(
+              EDIT_RECIPE_SYSTEM_PROMPT,
+              retryPrompt,
+              "edited_recipe",
+              editRecipeSchema,
+              8192,
+            );
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "";
+            if (
+              message === "provider_unavailable" ||
+              message === "rate_limited" ||
+              message === "llm_failed" ||
+              message === "llm_invalid_response" ||
+              message === "not_configured"
+            ) {
+              throw error;
+            }
+            console.warn("edit allergen corrective retry failed", error);
+            return allergenConflictResponse(leftover);
+          }
+
+          if (result.error === "not_a_recipe_request") {
+            return jsonResponse({ error: "not_a_recipe_request" }, 422);
+          }
+          if (result.error === "allergen_conflict") {
+            let conflicting = filterAllergenKeysAgainstUser(
+              result.conflictingAllergens,
+              userAllergens,
+            );
+            if (conflicting.length === 0) conflicting = leftover;
+            return allergenConflictResponse(
+              conflicting,
+              typeof result.message === "string" ? result.message : undefined,
+            );
+          }
+
+          leftover = findConflictingAllergensInRecipe(result, userAllergens);
+          if (leftover.length > 0) {
+            return allergenConflictResponse(leftover);
+          }
+        }
+      }
+
+      // Normalize allergenAdjustments so the client always receives an array.
+      if (!Array.isArray(result.allergenAdjustments)) {
+        result.allergenAdjustments = [];
+      } else {
+        result.allergenAdjustments = result.allergenAdjustments
+          .filter((note: unknown): note is string =>
+            typeof note === "string" && note.trim().length > 0
+          )
+          .map((note: string) => note.trim());
+      }
+
+      let adjustedAllergens = filterAllergenKeysAgainstUser(
+        result.adjustedAllergens,
+        userAllergens,
+      );
+
+      const adaptationSignal = hasAllergenAdaptationSignal(
+        result,
+        result.allergenAdjustments as string[],
+      );
+      if (
+        userAllergens.length > 0 &&
+        adjustedAllergens.length === 0 &&
+        adaptationSignal
+      ) {
+        adjustedAllergens = [...userAllergens];
+      }
+
+      if (
+        adjustedAllergens.length > 0 &&
+        (result.allergenAdjustments as string[]).length === 0
+      ) {
+        result.allergenAdjustments = fallbackAllergenAdjustments(
+          adjustedAllergens,
+        );
+      }
+      result.adjustedAllergens = adjustedAllergens;
+
+      const normalizedTitle = normalizeAdaptedTitleMarker(result.title);
+      if (normalizedTitle) {
+        result.title = normalizedTitle;
+      }
+
+      // Auto-apply "sin" tags for predefined allergens the model adjusted.
+      if (adjustedAllergens.length > 0 && Array.isArray(result.tags)) {
+        const merged = new Set<string>(result.tags as string[]);
+        for (const allergen of adjustedAllergens) {
+          if ((SIN_TAG_KEYS as readonly string[]).includes(allergen)) {
+            merged.add(allergen);
+          }
+        }
+        result.tags = [...merged];
+      }
+      const scrubbedEditTags = scrubContradictoryFreeTags(result.tags, result);
+      if (scrubbedEditTags) result.tags = scrubbedEditTags;
+
+      return jsonResponse({ recipe: result });
+    }
 
     if (mode === "parse_ingredients" || mode === "parse_steps") {
       const text = typeof body?.text === "string" ? body.text.trim() : "";
@@ -1920,6 +2776,9 @@ Deno.serve(async (req) => {
       if (text.length > 3000) {
         return jsonResponse({ error: "prompt_too_long" }, 400);
       }
+
+      const denied = await requireAiQuota(adminClient, userId, req);
+      if (denied) return denied;
 
       if (mode === "parse_ingredients") {
         const result = await callLlm(
@@ -1997,6 +2856,9 @@ Deno.serve(async (req) => {
         userPrompt = `${userPrompt}\n${cookingPreferenceRules}`;
       }
 
+      const denied = await requireAiQuota(adminClient, userId, req);
+      if (denied) return denied;
+
       let result = await callLlm(
         RECIPE_SYSTEM_PROMPT,
         userPrompt,
@@ -2033,15 +2895,25 @@ Deno.serve(async (req) => {
           const retryPrompt =
             `${userPrompt}\n\nVALIDATION FAILURE: The previous draft still includes unsafe ingredients for: ${named}. Adapt with supermarket-safe alternatives (name them explicitly, e.g. "Queso sin lactosa", "Masa de hojaldre sin gluten") or return allergen_conflict if a core ingredient cannot be replaced.`;
           try {
+            // Text-only retry: avoid a second multimodal bill on the same quota unit.
             result = await callLlm(
               RECIPE_SYSTEM_PROMPT,
               retryPrompt,
               "generated_recipe",
               recipeSchema,
               8192,
-              images.length > 0 ? { images } : {},
             );
           } catch (error) {
+            const message = error instanceof Error ? error.message : "";
+            if (
+              message === "provider_unavailable" ||
+              message === "rate_limited" ||
+              message === "llm_failed" ||
+              message === "llm_invalid_response" ||
+              message === "not_configured"
+            ) {
+              throw error;
+            }
             console.warn("allergen corrective retry failed", error);
             return allergenConflictResponse(leftover);
           }
@@ -2117,7 +2989,8 @@ Deno.serve(async (req) => {
       try {
         const tagIngredients = asIngredientInputs(result.ingredients);
         const tagTitle = typeof result.title === "string" ? result.title.trim() : "";
-        if (tagTitle && tagIngredients.length > 0) {
+        // Skip a second LLM call after multimodal generate (same quota unit).
+        if (tagTitle && tagIngredients.length > 0 && images.length === 0) {
           const selectedTags = await selectRecipeTags({
             title: tagTitle,
             servings: typeof result.servings === "number" ? result.servings : 4,
@@ -2140,6 +3013,14 @@ Deno.serve(async (req) => {
           } else {
             result.tags = selectedTags;
           }
+        } else if (adjustedAllergens.length > 0 && Array.isArray(result.tags)) {
+          const merged = new Set<string>(result.tags as string[]);
+          for (const allergen of adjustedAllergens) {
+            if ((SIN_TAG_KEYS as readonly string[]).includes(allergen)) {
+              merged.add(allergen);
+            }
+          }
+          result.tags = [...merged];
         }
       } catch (error) {
         console.warn(
@@ -2147,6 +3028,9 @@ Deno.serve(async (req) => {
           error,
         );
       }
+
+      const scrubbedGenerateTags = scrubContradictoryFreeTags(result.tags, result);
+      if (scrubbedGenerateTags) result.tags = scrubbedGenerateTags;
 
       return jsonResponse({ recipe: result });
     }
@@ -2209,6 +3093,9 @@ Deno.serve(async (req) => {
         );
       }
 
+      const denied = await requireAiQuota(adminClient, userId, req);
+      if (denied) return denied;
+
       const nutrition = await callLlm(
         NUTRITION_SYSTEM_PROMPT,
         userPromptParts.join("\n"),
@@ -2229,7 +3116,7 @@ Deno.serve(async (req) => {
       typeof item?.description === "string" && item.description.trim().length > 0
     );
     for (const step of validSteps) {
-      if (step.description.length > 1000) {
+      if (step.description.length > MAX_STEP_DESCRIPTION_LENGTH) {
         return jsonResponse({ error: "step_too_long" }, 400);
       }
       totalInputSize += step.description.length;
@@ -2248,6 +3135,9 @@ Deno.serve(async (req) => {
     const prepTime = parseOptionalNonNegativeInt(body?.prepTime);
     const cookTime = parseOptionalNonNegativeInt(body?.cookTime);
     const existingTags = parseExistingTags(body?.existingTags);
+
+    const denied = await requireAiQuota(adminClient, userId, req);
+    if (denied) return denied;
 
     const tags = await selectRecipeTags({
       title,
@@ -2270,6 +3160,9 @@ Deno.serve(async (req) => {
     }
     if (message === "rate_limited") {
       return jsonResponse({ error: "rate_limited" }, 429);
+    }
+    if (message === "provider_unavailable") {
+      return jsonResponse({ error: "service_at_capacity" }, 503);
     }
     if (message === "llm_failed" || message === "llm_invalid_response") {
       return jsonResponse({ error: "generation_failed" }, 502);

@@ -19,6 +19,23 @@ Deno.test("clientIpFromRequest ignores spoofed left-most XFF hop", () => {
   });
   assertEq(clientIpFromRequest(cf), "198.51.100.7", "cf header wins");
   assertEq(clientIpFromRequest(new Request("http://x")), null, "none");
+
+  const spoofRealIp = new Request("http://x", {
+    headers: {
+      "x-real-ip": "1.2.3.4",
+      "x-forwarded-for": "1.2.3.4, 203.0.113.9",
+    },
+  });
+  assertEq(
+    clientIpFromRequest(spoofRealIp),
+    "203.0.113.9",
+    "ignore x-real-ip when XFF present",
+  );
+
+  const onlyRealIp = new Request("http://x", {
+    headers: { "x-real-ip": "1.2.3.4" },
+  });
+  assertEq(clientIpFromRequest(onlyRealIp), null, "x-real-ip alone ignored");
 });
 
 type Handler = (req: Request) => Promise<Response>;
