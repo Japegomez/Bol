@@ -2,7 +2,7 @@
 
 > **Versión:** 1.0 — Fases 1–8 en código; apps en Play (closed testing) y TestFlight como **Böl**
 > **Fecha:** Diciembre 2026
-> **Estado:** F1–F15 + offline + modo cocina en producción de código. **`develop` (13/12/2026):** editar receta con asistente (`edit_recipe`, RF-REC-29) aplicando siempre alergias y preferencias de cocina; confirmación al descartar cambios del formulario; badge **Pública** sin recorte; onboarding del tile de preferencias; Explore/glosario/mapas; cuota/fallback/IP del asistente (RF-REC-26). **v1.3.2+14** (hotfix): alergias personalizadas (`050`/`051`), sustitutos de supermercado, fichas uniformes, fix Navigator offline. **v1.3.1+13**: valoración diferida (RF-UX-02). **v1.3.0+12**: alergias (`048`), RF-REC-28, sesión 7 días. También: offline Drift, modo oscuro, hogar↔individual, share links, fork, remediación seguridad (`037`–`045`), favoritos (`046`).
+> **Estado:** F1–F15 + offline + modo cocina en producción de código. **`develop` (15/12/2026, pendiente de release):** página y vista previa de enlaces compartidos en Cloudflare (RF-SOC-08), fix de login al cerrar la pantalla, `flutter_secure_storage` 10. **v1.5.0 (13/12/2026):** editar receta con asistente (`edit_recipe`, RF-REC-29) aplicando siempre alergias y preferencias de cocina; confirmación al descartar cambios del formulario; badge **Pública** sin recorte; onboarding del tile de preferencias; Explore/glosario/mapas; cuota/fallback/IP del asistente (RF-REC-26). **v1.3.2+14** (hotfix): alergias personalizadas (`050`/`051`), sustitutos de supermercado, fichas uniformes, fix Navigator offline. **v1.3.1+13**: valoración diferida (RF-UX-02). **v1.3.0+12**: alergias (`048`), RF-REC-28, sesión 7 días. También: offline Drift, modo oscuro, hogar↔individual, share links, fork, remediación seguridad (`037`–`045`), favoritos (`046`).
 
 ---
 
@@ -58,7 +58,7 @@ En una fase posterior se añadió una red social para descubrir y compartir rece
 | Valoración en tienda | **`in_app_review`** | Prompt nativo semanal (cooldown 7 días) tras uso real en el home (≥3 sesiones, ≥1 cambio de pestaña; no en la sesión de onboarding); CTA manual «Valorar la app» en Perfil abre la ficha de la store |
 | Conectividad | **`connectivity_plus`** | Detecta pérdida de red; banner «sin conexión» y bloqueo de acciones que requieren Supabase (solo iOS/Android) |
 | Caché offline (móvil) | **Drift** + **sqlite3** (SQLite3MultipleCiphers) | SQLite local cifrado en iOS/Android: espejo de recetario, planificador y lista de compra; cola de operaciones pendientes |
-| Almacenamiento seguro | **`flutter_secure_storage`** | Token de sesión en Keychain (iOS) / Keystore (Android) en lugar de SharedPreferences |
+| Almacenamiento seguro | **`flutter_secure_storage`** | Token de sesión y clave de la base de datos local en Keychain (iOS) / Keystore (Android) en lugar de SharedPreferences |
 
 ---
 
@@ -249,7 +249,7 @@ La lista de la compra está asociada al hogar (o al usuario individual) y **no e
 **RF-OFF-06** Un banner persistente «Sin conexión» se muestra en la parte superior de la app mientras no hay red (solo móvil).  
 **RF-OFF-07** Al recuperar la conexión, `SyncService` reproduce las operaciones pendientes en orden y resuelve IDs temporales locales.
 
-> **Nota de implementación — caché local:** `lib/core/local_db/` (`AppDatabase` Drift, `LocalCacheStore`, conexión nativa SQLite cifrada con sqlite3mc + clave en Keychain/Keystore). Migración de ficheros plaintext previos vía `VACUUM INTO` + `PRAGMA rekey`; si el fichero no abre, se borra la caché y se regenera desde el servidor. Cola en tabla local `pending_operations`. Providers: `isOfflineProvider`, `canEditOfflineProvider`. UI: `OfflineEntryListener`, `ConnectivityBanner`, gating en formularios y `home_shell.dart`. **No** se usa Drift/WASM en web.
+> **Nota de implementación — caché local:** `lib/core/local_db/` (`AppDatabase` Drift, `LocalCacheStore`, conexión nativa SQLite cifrada con sqlite3mc + clave en Keychain/Keystore). Migración de ficheros plaintext previos vía `VACUUM INTO` + `PRAGMA rekey`; si el fichero no abre o se pierde la clave, se borra la caché y se regenera desde el servidor (se pierden las operaciones pendientes de sincronizar). Cola en tabla local `pending_operations`. Providers: `isOfflineProvider`, `canEditOfflineProvider`. UI: `OfflineEntryListener`, `ConnectivityBanner`, gating en formularios y `home_shell.dart`. **No** se usa Drift/WASM en web.
 
 ---
 
@@ -520,7 +520,7 @@ lib/
 | `in_app_review` | Prompt nativo semanal + apertura de ficha en store desde Perfil |
 | `connectivity_plus` | Detección de estado de red (móvil) |
 | `drift` + `sqlite3` (sqlite3mc) | Caché SQLite cifrada offline en iOS/Android |
-| `flutter_secure_storage` | Almacenamiento seguro de tokens (Keychain / Keystore) |
+| `flutter_secure_storage` | Almacenamiento seguro de tokens y de la clave de la base de datos local (Keychain / Keystore) |
 
 > **Web:** `supabase_flutter` arrastra `passkeys_web` (WebAuthn). Incluir `web/passkeys_bundle.js` en `index.html` antes de `flutter_bootstrap.js`.
 
@@ -619,7 +619,7 @@ Migraciones `013_social` y `014_recipe_forked_from`. Feature en `lib/features/so
   - Receta **privada propia**: enlace opaco `/r/<token>`; caduca a **30 días**; se reutiliza mientras esté activo; la receta **no** se hace pública. El dueño puede **revocar** el enlace. La lectura y el fork exigen el token (`get_shared_recipe` / `fork_recipe_into_my_book` con `p_share_token`; migraciones `038`/`039`/`040`).
   - Receta **pública** (propia o de Explore): enlace estable `/p/<recipe_id>`.
   - Abrir el enlace exige **sesión**; tras login se muestra la ficha (solo lectura si no es propia) con opción de **fork**.
-  - **Compartir:** enlace HTTPS + texto (sin adjuntar foto). La landing y la vista previa OG (título y foto, o el logo si no hay) las genera el Worker de Cloudflare `cloudflare/share-worker` (solo CTA de instalación; sin “Abrir en Böl”), con datos de `share-landing`. La landing replica sin iniciar sesión la ficha de la app (raciones, tiempos, origen, categorías, ingredientes y pasos; migraciones `058`–`059`), también en recetas privadas con token vigente. Consejos y valores nutricionales solo se ven en la app. Firebase Hosting redirige al Worker `/r/*`, `/p/*` y `/h/*`. Migraciones `025`, `032`, `034`, `036`–`045`.
+  - **Compartir:** enlace HTTPS + texto (sin adjuntar foto). La landing y la vista previa OG (título y foto, o el logo si no hay) las genera el Worker de Cloudflare `cloudflare/share-worker` (CTA «¡Guarda esta receta y muchas más en la app!» con botones de App Store y Google Play bajo el título; sin “Abrir en Böl”), con datos de `share-landing`. La landing replica sin iniciar sesión la ficha de la app (raciones, tiempos, origen, categorías, ingredientes y pasos; migraciones `058`–`059`), también en recetas privadas con token vigente. Consejos y valores nutricionales solo se ven en la app. Firebase Hosting redirige al Worker `/r/*`, `/p/*` y `/h/*`. Migraciones `025`, `032`, `034`, `036`–`045`.
   - En app: `ShareUrls` (base Firebase Hosting; también `householdInviteLink`); pending link en `FlutterSecureStorage`; token de share vía `go_router` `extra` (no query); tests `share_urls_test.dart`.
 
 ```text

@@ -10,8 +10,8 @@ Guía de referencia histórica: **[§ Pasos manuales (detallados)](#pasos-manual
 |-----|-------|--------|
 | CI (analyze + test) | GitHub Actions en `develop` / PRs | ✅ |
 | `codemagic.yaml` | Raíz del repo | ✅ |
-| CD (AAB + IPA) | Codemagic en push a `main` | ✅ |
-| Publicación automática Play / TestFlight | Codemagic `publishing` (requiere setup manual) | ⚙️ |
+| CD (AAB + IPA) | Codemagic al crearse un tag `v*` (lo genera `release.yml` tras el merge a `main`) | ✅ |
+| Publicación automática Play / TestFlight / App Store | Codemagic `publishing` (requiere setup manual) | ⚙️ |
 | Config Firebase | Commiteada en el repo | ✅ |
 | Secrets runtime | Grupos env en Codemagic | ✅ |
 | Firma Android/iOS | Codemagic Code signing | ✅ |
@@ -72,8 +72,8 @@ Valores = los mismos que en tu `dart_defines.json` local.
 
 | Workflow | Trigger | Output |
 |----------|---------|--------|
-| **Android Release** | Push a `main` | `.aab` → **Google Play** (track `internal`, draft) |
-| **iOS Release** | Push a `main` | `.ipa` → **TestFlight** (internal) |
+| **Android Release** | Tag `v*` | `.aab` → **Google Play** (track `internal`, publicado para testers) |
+| **iOS Release** | Tag `v*` | `.ipa` → **TestFlight** y **revisión de la App Store** |
 
 Pipeline: `flutter clean` → `pub get` → `analyze lib test` → `test` → **set build version** → build release.
 
@@ -83,14 +83,14 @@ En CI, el **build number** no viene del `+1` de `pubspec.yaml`: Codemagic lo cal
 
 | Campo | Origen en CI |
 |-------|----------------|
-| **versionName** / `CFBundleShortVersionString` | Parte antes del `+` en `pubspec.yaml` (p. ej. `1.0.0`) |
+| **versionName** / `CFBundleShortVersionString` | Tag de la release (`CM_TAG`, p. ej. `v1.6.0` → `1.6.0`) |
 | **versionCode** / `CFBundleVersion` | `max(último en Play en todos los tracks, BUILD_NUMBER del workflow) + 1` |
 
-- Cambias la versión visible (`1.0.0` → `1.0.1`) editando `pubspec.yaml` y haciendo merge a `main`.
+- La versión visible la calcula `semantic-release` con los Conventional Commits (`feat` → minor, `fix`/`perf` → patch, `!` → major). No la edites a mano. Sin commits de esos tipos no hay tag ni build.
 - No hace falta tocar el número tras el `+` para releases de Codemagic; el `+1` del repo solo aplica a builds locales.
 - Android consulta **todos los tracks** de Play (no solo `internal`): el `versionCode` es global por app.
 - Si la API de Play falla, se usa el contador del workflow; en ese caso sube `BUILD_NUMBER_OFFSET` si hace falta.
-- **No uses `PROJECT_BUILD_NUMBER`:** cada push a `main` lanza Android **e** iOS, y ese contador sube 2 por push aunque solo publiques una plataforma.
+- **No uses `PROJECT_BUILD_NUMBER`:** cada tag lanza Android **e** iOS, y ese contador sube 2 por release aunque solo publiques una plataforma.
 
 En el log del paso **Set build version** verás: `Release version: 1.0.0+42`.
 
@@ -98,12 +98,14 @@ En el log del paso **Set build version** verás: `Release version: 1.0.0+42`.
 
 ## Publicación automática en stores
 
-Tras cada push a `main`, Codemagic **construye y publica**:
+Con cada tag `v*`, Codemagic **construye y publica**:
 
 | Plataforma | Destino | Config en yaml |
 |------------|---------|----------------|
-| Android | Google Play → track **internal** (borrador) | `publishing.google_play` |
-| iOS | App Store Connect → **TestFlight** | `publishing.app_store_connect` |
+| Android | Google Play → track **internal** (`submit_as_draft: false`) | `publishing.google_play` |
+| iOS | App Store Connect → **TestFlight** y envío a **revisión de la App Store** (`submit_to_app_store: true`) | `publishing.app_store_connect` |
+
+> **Ojo:** las dos plataformas no van a la par. Android se queda en pruebas internas hasta promocionarlo en Play Console, pero iOS sale hacia la App Store con cada release. Para probar antes en iOS, pon `submit_to_app_store: false` en `codemagic.yaml`.
 
 > **Primera vez:** Google exige subir el **primer AAB manualmente** en Play Console. Apple recomienda crear la app en App Store Connect antes de automatizar.
 
@@ -123,7 +125,7 @@ Tras cada push a `main`, Codemagic **construye y publica**:
 
 El grupo debe llamarse exactamente **`google_play`**.
 
-Track por defecto: `internal` (variable `GOOGLE_PLAY_TRACK`). Para producción, cambia a `production` y `submit_as_draft: false` en `codemagic.yaml`.
+Track por defecto: `internal` (variable `GOOGLE_PLAY_TRACK`). Para producción, cambia a `production` en `codemagic.yaml` o promociona la versión desde Play Console.
 
 ### Integración App Store Connect (iOS)
 
@@ -153,8 +155,8 @@ Sin esto, el build number usa `BUILD_NUMBER` del workflow (funciona, pero no sin
 ### Flujo tras merge a `main`
 
 ```
-push main → Android Release → AAB → Play (internal, draft)
-         → iOS Release     → IPA → TestFlight (internal, sin beta review)
+merge a main → release.yml → tag vX.Y.Z → Android Release → AAB → Play (internal)
+                                        → iOS Release     → IPA → TestFlight + revisión App Store
 ```
 
 Revisa el log en **Publishing** al final del build. iOS puede tardar 5–30 min en procesar en App Store Connect (post-processing).

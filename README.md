@@ -77,7 +77,8 @@ El desarrollo de **Böl** se ha llevado a cabo bajo la filosofía de **Spec-Driv
 ┌────────────────────────────▼────────────────────────────────┐
 │          SERVICIOS EXTERNOS E INFRAESTRUCTURA                │
 │  Gemini (AI Studio) · Google Vision · Firebase Hosting ·    │
-│  Codemagic · Sentry · CodeRabbit · GitHub                    │
+│  Cloudflare Workers · Codemagic · Sentry · CodeRabbit ·      │
+│  GitHub                                                      │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -144,7 +145,7 @@ La parte de IA está aislada en el backend para controlar costes y permisos.
 | 💾 **Drift** | SQLite local, caché y modo offline |
 | 🗣️ **speech_to_text** | Dictado nativo en el asistente |
 | 📷 **image_picker** | Hasta 4 fotos de receta para la IA |
-| 🔐 **flutter_secure_storage** | Sesión segura |
+| 🔐 **flutter_secure_storage** | Sesión y clave de la base de datos local |
 | 🌐 **app_links / share_plus** | Deep links y compartir |
 
 ### Backend e infraestructura
@@ -153,7 +154,8 @@ La parte de IA está aislada en el backend para controlar costes y permisos.
 | ------------------------------ | ------------------------------------------------------------------- |
 | 🟢 **Supabase** | Auth, PostgreSQL + RLS, Storage, Realtime, Edge Functions |
 | 🐘 **PostgreSQL** | Migraciones y RPCs (hogar, share links, cuotas IA) |
-| 🔥 **Firebase Hosting** | Landings y App Links (`/r`, `/p`, `/h`) |
+| 🔥 **Firebase Hosting** | App Links y redirección de `/r`, `/p` y `/h` al Worker |
+| ☁️ **Cloudflare Workers** | Página y vista previa de los enlaces compartidos (`cloudflare/share-worker`) |
 | 🧠 **Gemini API** | Asistente multimodal |
 | 👁️ **Google Cloud Vision** | Moderación de imágenes |
 | 🌐 **Google Translate** | Traducción de recetas |
@@ -198,7 +200,7 @@ La parte de IA está aislada en el backend para controlar costes y permisos.
 ### 👨‍👩‍👧 Hogar y social
 
 - Hogar con invitación por **enlace `/h/<codigo>`** (App Links); códigos **nuevos de 8 caracteres** (los de 6 siguen válidos) y tope de intentos al unirse
-- Compartir recetas por enlace: `/r/<token>` (privado, caduca, **revocable**; lectura y fork exigen el token) y `/p/<id>` (pública)
+- Compartir recetas por enlace: `/r/<token>` (privado, caduca, **revocable**; lectura y fork exigen el token) y `/p/<id>` (pública). Sin la app se abre una página con la ficha (ingredientes y pasos) y los enlaces a las stores; WhatsApp puede mostrar la foto
 - Explorar y feed: tarjetas alineadas con el recetario (foto cuadrada, raciones, valoración y autor)
 - Perfiles públicos y valoraciones (las de recetas privadas no se listan a cualquiera)
 
@@ -224,9 +226,9 @@ La parte de IA está aislada en el backend para controlar costes y permisos.
 | ------------------ | ------------------------------------------------------------------------------------------ | ----------------------------------- |
 | 🤖 **Google Play** | [Böl](https://play.google.com/store/apps/details?id=com.japegomez.meal_planner) | Prueba cerrada / publicación |
 | 🍎 **App Store** | [Böl](https://apps.apple.com/es/app/b%C3%B6l/id6785110375) | Publicación |
-| 🌐 **Web** | Firebase Hosting | Landing de compartición / soporte |
+| 🌐 **Web** | Firebase Hosting + Cloudflare Workers | Landing de compartición / soporte |
 
-Los builds se generan con **Codemagic** en push a `main`. En GitHub, el check **`quality`** (format + analyze + tests/coverage) corre en PRs y pushes a `develop`/`main`.
+Los builds se generan con **Codemagic** al crearse un tag `v*`, que `semantic-release` genera tras el merge a `main` si hay commits `feat`, `fix` o `perf`. En GitHub, el check **`quality`** (format + analyze + tests/coverage) corre en PRs y pushes a `develop`/`main`.
 
 ---
 
