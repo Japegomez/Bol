@@ -84,6 +84,11 @@ test("recipe page: same sections as the app, escaped", async () => {
   assert.match(body, /<span>Cocer &lt;i&gt;todo&lt;\/i&gt;<\/span>/);
   assert.match(body, /<b>Opcional:<\/b> Servir/);
   assert.match(body, /Los consejos y los valores nutricionales/);
+  assert.match(
+    body,
+    /¡Guarda esta receta y muchas más en la app!<\/p>\s*<div class="stores">/,
+  );
+  assert.equal(body.match(/class="stores"/g).length, 1);
 });
 
 test("data from before migration 059 still renders", async () => {
