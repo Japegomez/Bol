@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:meal_planner/core/config/app_branding.dart';
 import 'package:meal_planner/core/config/share_urls.dart';
 import 'package:meal_planner/core/locale/l10n_extension.dart';
+import 'package:meal_planner/core/widgets/pull_to_refresh.dart';
 import 'package:meal_planner/core/widgets/skeleton.dart';
 import 'package:meal_planner/features/auth/domain/auth_state.dart';
 import 'package:meal_planner/features/auth/presentation/auth_provider.dart';
@@ -198,11 +199,17 @@ class HouseholdScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.myHouseholdTitle)),
-      body: RefreshIndicator(
+      body: PullToRefresh(
         onRefresh: () async {
           await ref.read(currentHouseholdProvider.notifier).refresh();
+          if (!context.mounted) return;
           ref.invalidate(householdMembersByIdProvider(household.id));
           ref.invalidate(currentUserHouseholdRoleProvider);
+          try {
+            await ref.read(householdMembersByIdProvider(household.id).future);
+          } catch (_) {
+            // The members section shows the error itself.
+          }
         },
         child: ListView(
           padding: const EdgeInsets.all(24),

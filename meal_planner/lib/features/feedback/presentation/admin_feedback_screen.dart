@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:meal_planner/core/locale/l10n_extension.dart';
+import 'package:meal_planner/core/widgets/pull_to_refresh.dart';
 import 'package:meal_planner/core/widgets/skeleton.dart';
 import 'package:meal_planner/features/feedback/domain/user_feedback.dart';
 import 'package:meal_planner/features/feedback/presentation/feedback_provider.dart';
@@ -195,7 +196,7 @@ class _AdminFeedbackScreenState extends ConsumerState<AdminFeedbackScreen> {
                   );
                 }
 
-                return RefreshIndicator(
+                return PullToRefresh(
                   onRefresh: () async {
                     ref.invalidate(adminFeedbackListProvider(_filters));
                     await ref.read(adminFeedbackListProvider(_filters).future);

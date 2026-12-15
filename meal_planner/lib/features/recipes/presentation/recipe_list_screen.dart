@@ -6,8 +6,10 @@ import 'package:go_router/go_router.dart';
 import 'package:meal_planner/core/locale/l10n_extension.dart';
 import 'package:meal_planner/core/locale/localized_data.dart';
 import 'package:meal_planner/core/supabase/models/recipe.dart';
+import 'package:meal_planner/core/widgets/filter_option_button.dart';
 import 'package:meal_planner/core/widgets/horizontal_tag_list.dart';
 import 'package:meal_planner/core/widgets/overflow_marquee_text.dart';
+import 'package:meal_planner/core/widgets/pull_to_refresh.dart';
 import 'package:meal_planner/core/widgets/recipe_card_network_photo.dart';
 import 'package:meal_planner/core/widgets/skeleton.dart';
 import 'package:meal_planner/features/onboarding/presentation/onboarding_targets.dart';
@@ -17,10 +19,10 @@ import 'package:meal_planner/features/recipes/data/recipe_assistant_repository.d
 import 'package:meal_planner/features/recipes/data/recipe_translation_repository.dart';
 import 'package:meal_planner/features/recipes/presentation/list_title_translation_provider.dart';
 import 'package:meal_planner/features/recipes/presentation/recipe_provider.dart';
+import 'package:meal_planner/features/recipes/presentation/widgets/category_picker_sheet.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_assistant_prompt_sheet.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_creation_options_sheet.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_photo_import_sheet.dart';
-import 'package:meal_planner/features/recipes/presentation/widgets/recipe_tag_filter_bar.dart';
 import 'package:meal_planner/features/social/presentation/widgets/social_sort_label.dart';
 
 class RecipeListScreen extends ConsumerStatefulWidget {
@@ -48,6 +50,30 @@ class _RecipeListScreenState extends ConsumerState<RecipeListScreen> {
           .read(recipeListFilterProvider)
           .copyWith(search: value);
     });
+  }
+
+  Future<void> _openCategories() async {
+    final selected = await showCategoryPickerSheet(
+      context,
+      tagsProvider: recipeTagsProvider,
+      initialTags: ref.read(recipeListFilterProvider).tags,
+    );
+    if (selected == null || !mounted) return;
+    ref.read(recipeListFilterProvider.notifier).state = ref
+        .read(recipeListFilterProvider)
+        .copyWith(tags: selected);
+  }
+
+  Future<void> _reload() async {
+    ref.invalidate(recipeListProvider);
+    ref.invalidate(recipeTagsProvider);
+    ref.invalidate(recipesProvider);
+    ref.invalidate(recipeFavoritesProvider);
+    try {
+      await ref.read(recipeListProvider.future);
+    } catch (_) {
+      // The list shows the error itself.
+    }
   }
 
   Future<void> _openCreateRecipeOptions() async {
@@ -258,7 +284,6 @@ class _RecipeListScreenState extends ConsumerState<RecipeListScreen> {
     final recipesAsync = ref.watch(recipeListProvider);
     final filter = ref.watch(recipeListFilterProvider);
     final favoriteIds = ref.watch(recipeFavoritesProvider).valueOrNull ?? {};
-    final activeTags = filter.tags;
     final hasActiveFilter =
         filter.search.trim().isNotEmpty ||
         filter.tags.isNotEmpty ||
@@ -314,164 +339,209 @@ class _RecipeListScreenState extends ConsumerState<RecipeListScreen> {
                   : null,
             ),
           ),
-          RecipeTagFilterBar(
-            selectedTags: activeTags,
-            leading: [
-              FilterChip(
-                label: Text(l10n.favoritesFilter),
-                selected: filter.favoritesOnly,
-                onSelected: (selected) {
-                  ref.read(recipeListFilterProvider.notifier).state = filter
-                      .copyWith(favoritesOnly: selected);
-                },
-              ),
-            ],
-            onSelectionChanged: (tags) {
-              ref.read(recipeListFilterProvider.notifier).state = ref
-                  .read(recipeListFilterProvider)
-                  .copyWith(tags: tags);
-            },
-          ),
-          SocialSortLabel<RecipeListSort>(
-            label: filter.sort == RecipeListSort.alpha
-                ? l10n.alphabeticalOrder
-                : l10n.mostRecent,
-            value: filter.sort,
-            options: [
-              SocialSortOption(
-                value: RecipeListSort.recent,
-                label: l10n.mostRecent,
-              ),
-              SocialSortOption(
-                value: RecipeListSort.alpha,
-                label: l10n.alphabeticalOrder,
-              ),
-            ],
-            onSelected: (sort) {
-              ref.read(recipeListFilterProvider.notifier).state = filter
-                  .copyWith(sort: sort);
-            },
-          ),
           Expanded(
-            child: recipesAsync.when(
-              data: (recipes) {
-                var visible = recipes;
-                if (filter.favoritesOnly) {
-                  visible = visible
-                      .where((recipe) => favoriteIds.contains(recipe.id))
-                      .toList();
-                }
-
-                if (visible.isEmpty) {
-                  if (hasActiveFilter) {
-                    final emptyMessage =
-                        filter.favoritesOnly &&
-                            filter.search.trim().isEmpty &&
-                            filter.tags.isEmpty
-                        ? l10n.noFavoriteRecipes
-                        : l10n.noRecipesFoundForSearch;
-                    return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              filter.favoritesOnly &&
-                                      filter.search.trim().isEmpty &&
-                                      filter.tags.isEmpty
-                                  ? Icons.star_border
-                                  : Icons.search_off_outlined,
-                              size: 64,
-                              color: Theme.of(context).colorScheme.outline,
+            child: PullToRefresh(
+              onRefresh: _reload,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              FilterChip(
+                                label: Text(l10n.favoritesFilter),
+                                selected: filter.favoritesOnly,
+                                onSelected: (selected) {
+                                  ref
+                                      .read(recipeListFilterProvider.notifier)
+                                      .state = filter.copyWith(
+                                    favoritesOnly: selected,
+                                  );
+                                },
+                              ),
+                              FilterOptionButton(
+                                key: const ValueKey('recipes-category-filter'),
+                                icon: Icons.sell_outlined,
+                                selectedIcon: Icons.sell,
+                                placeholderLabel:
+                                    l10n.exploreCategoriesFilterChip,
+                                selectedLabel: categoryFilterLabel(
+                                  l10n,
+                                  filter.tags,
+                                ),
+                                onPressed: _openCategories,
+                                onCleared: () {
+                                  ref
+                                      .read(recipeListFilterProvider.notifier)
+                                      .state = filter.copyWith(
+                                    clearTags: true,
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                        SocialSortLabel<RecipeListSort>(
+                          label: filter.sort == RecipeListSort.alpha
+                              ? l10n.alphabeticalOrder
+                              : l10n.mostRecent,
+                          value: filter.sort,
+                          options: [
+                            SocialSortOption(
+                              value: RecipeListSort.recent,
+                              label: l10n.mostRecent,
                             ),
-                            const SizedBox(height: 16),
-                            Text(
-                              emptyMessage,
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodyLarge,
+                            SocialSortOption(
+                              value: RecipeListSort.alpha,
+                              label: l10n.alphabeticalOrder,
                             ),
                           ],
-                        ),
-                      ),
-                    );
-                  }
-
-                  return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.menu_book_outlined,
-                          size: 64,
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(l10n.noRecipesYet),
-                        const SizedBox(height: 8),
-                        FilledButton.icon(
-                          onPressed: _openCreateRecipeOptions,
-                          icon: const Icon(Icons.add),
-                          label: Text(l10n.createFirstRecipe),
+                          onSelected: (sort) {
+                            ref.read(recipeListFilterProvider.notifier).state =
+                                filter.copyWith(sort: sort);
+                          },
                         ),
                       ],
                     ),
-                  );
-                }
+                  ),
+                  recipesAsync.when(
+                    data: (recipes) {
+                      var visible = recipes;
+                      if (filter.favoritesOnly) {
+                        visible = visible
+                            .where((recipe) => favoriteIds.contains(recipe.id))
+                            .toList();
+                      }
 
-                final targetLang = ref.watch(currentLanguageCodeProvider);
-                final titles =
-                    ref
-                        .watch(
-                          listTitleTranslationsProvider(
-                            TitleTranslationRequest(
-                              targetLang: targetLang,
-                              ids: visible.map((r) => r.id),
+                      if (visible.isEmpty) {
+                        if (hasActiveFilter) {
+                          final emptyMessage =
+                              filter.favoritesOnly &&
+                                  filter.search.trim().isEmpty &&
+                                  filter.tags.isEmpty
+                              ? l10n.noFavoriteRecipes
+                              : l10n.noRecipesFoundForSearch;
+                          return SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      filter.favoritesOnly &&
+                                              filter.search.trim().isEmpty &&
+                                              filter.tags.isEmpty
+                                          ? Icons.star_border
+                                          : Icons.search_off_outlined,
+                                      size: 64,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.outline,
+                                    ),
+                                    const SizedBox(height: 16),
+                                    Text(
+                                      emptyMessage,
+                                      textAlign: TextAlign.center,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodyLarge,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+
+                        return SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.menu_book_outlined,
+                                  size: 64,
+                                  color: Theme.of(context).colorScheme.outline,
+                                ),
+                                const SizedBox(height: 16),
+                                Text(l10n.noRecipesYet),
+                                const SizedBox(height: 8),
+                                FilledButton.icon(
+                                  onPressed: _openCreateRecipeOptions,
+                                  icon: const Icon(Icons.add),
+                                  label: Text(l10n.createFirstRecipe),
+                                ),
+                              ],
                             ),
                           ),
-                        )
-                        .valueOrNull ??
-                    const <String, String>{};
+                        );
+                      }
 
-                if (filter.sort == RecipeListSort.alpha) {
-                  visible = [...visible]
-                    ..sort((a, b) {
-                      final titleA = titles[a.id] ?? a.title;
-                      final titleB = titles[b.id] ?? b.title;
-                      return _alphaSortKey(
-                        titleA,
-                      ).compareTo(_alphaSortKey(titleB));
-                    });
-                }
+                      final targetLang = ref.watch(currentLanguageCodeProvider);
+                      final titles =
+                          ref
+                              .watch(
+                                listTitleTranslationsProvider(
+                                  TitleTranslationRequest(
+                                    targetLang: targetLang,
+                                    ids: visible.map((r) => r.id),
+                                  ),
+                                ),
+                              )
+                              .valueOrNull ??
+                          const <String, String>{};
 
-                return RefreshIndicator(
-                  onRefresh: () async {
-                    ref.invalidate(recipeListProvider);
-                    ref.invalidate(recipeTagsProvider);
-                    ref.invalidate(recipesProvider);
-                    ref.invalidate(recipeFavoritesProvider);
-                  },
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: visible.length,
-                    itemBuilder: (context, index) {
-                      final recipe = visible[index];
-                      return _RecipeCard(
-                        recipe: recipe,
-                        titleOverride: titles[recipe.id],
+                      if (filter.sort == RecipeListSort.alpha) {
+                        visible = [...visible]
+                          ..sort((a, b) {
+                            final titleA = titles[a.id] ?? a.title;
+                            final titleB = titles[b.id] ?? b.title;
+                            return _alphaSortKey(
+                              titleA,
+                            ).compareTo(_alphaSortKey(titleB));
+                          });
+                      }
+
+                      return SliverPadding(
+                        padding: const EdgeInsets.all(16),
+                        sliver: SliverList.builder(
+                          itemCount: visible.length,
+                          itemBuilder: (context, index) {
+                            final recipe = visible[index];
+                            return _RecipeCard(
+                              recipe: recipe,
+                              titleOverride: titles[recipe.id],
+                            );
+                          },
+                        ),
                       );
                     },
+                    loading: () => const SliverSkeletonList(
+                      item: RecipeCardSkeleton(
+                        showVisibilityLine: true,
+                        showFavoriteOnPhoto: true,
+                      ),
+                    ),
+                    error: (error, _) => SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Text(l10n.errorWithMessage('$error')),
+                      ),
+                    ),
                   ),
-                );
-              },
-              loading: () => const SkeletonList(
-                item: RecipeCardSkeleton(
-                  showVisibilityLine: true,
-                  showFavoriteOnPhoto: true,
-                ),
+                ],
               ),
-              error: (error, _) =>
-                  Center(child: Text(l10n.errorWithMessage('$error'))),
             ),
           ),
         ],

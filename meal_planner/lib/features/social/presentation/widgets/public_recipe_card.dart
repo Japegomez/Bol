@@ -141,17 +141,33 @@ class PublicRecipeCardSkeletonList extends StatelessWidget {
   }
 }
 
+/// Sliver version of [PublicRecipeCardSkeletonList].
+class PublicRecipeCardSkeletonSliver extends StatelessWidget {
+  const PublicRecipeCardSkeletonSliver({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const SliverSkeletonList(
+      item: RecipeCardSkeleton(showAuthorLine: true),
+    );
+  }
+}
+
 /// Keeps a skeleton list visible until the first recipe photos are decoded.
 class PublicRecipeListPhotoGate extends ConsumerStatefulWidget {
   const PublicRecipeListPhotoGate({
     required this.recipes,
     required this.child,
+    this.placeholder,
     this.firstPageCount = 6,
     super.key,
   });
 
   final List<PublicRecipeSummary> recipes;
   final Widget child;
+
+  /// Replaces the default skeleton list. Must be a sliver when [child] is one.
+  final Widget? placeholder;
   final int firstPageCount;
 
   @override
@@ -240,6 +256,7 @@ class _PublicRecipeListPhotoGateState
   @override
   Widget build(BuildContext context) {
     if (_revealed) return widget.child;
-    return PublicRecipeCardSkeletonList(itemCount: widget.firstPageCount);
+    return widget.placeholder ??
+        PublicRecipeCardSkeletonList(itemCount: widget.firstPageCount);
   }
 }

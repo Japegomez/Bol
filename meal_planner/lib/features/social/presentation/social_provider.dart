@@ -129,7 +129,9 @@ class ExploreRecipesNotifier extends Notifier<ExploreRecipesState> {
   }
 
   Future<void> loadMore() async {
-    if (state.isLoadingMore || !state.hasMore) return;
+    // Filters scroll with the list, so this can run before the first page.
+    if (state.isLoading || state.isLoadingMore || !state.hasMore) return;
+    if (state.recipes.isEmpty) return;
     state = state.copyWith(isLoadingMore: true, clearError: true);
     try {
       final filter = ref.read(exploreFilterProvider);
