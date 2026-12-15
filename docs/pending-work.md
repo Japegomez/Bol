@@ -21,9 +21,9 @@
 - [x] Desplegar las Edge Functions que usan `_shared/ai_quota.ts` (`recipe-assistant`, `moderate-image`, `translate-recipe`, `translate-titles`) — hecho 13/12/2026 (parches PR #131: cuota tras validar, IP sin `x-real-ip`, fallback LLM).
 
 ## Validar en dispositivo antes de promocionar la próxima versión
-- [ ] **Actualización de `flutter_secure_storage` 9 → 10 en Android (PR #136).** Guarda la sesión y la clave de la base de datos local. Según el código del plugin, si al actualizar hay a la vez datos guardados con `encryptedSharedPreferences` (la clave) y sin él (la sesión), la v10 migra la sesión pero no recupera la clave. La app regenera entonces la caché desde el servidor y **se pierden los cambios sin sincronizar**. No está probado en un dispositivo.
+- [ ] **Actualización de `flutter_secure_storage` 9 → 10 en Android (PR #136).** Guarda la sesión y la clave de la base de datos local. Cuando la v9 guardó ambas en el mismo fichero, la v10 migra la sesión pero no la clave; `DatabaseKey` la recupera con `LegacyDatabaseKey.kt` y, si no puede leerla en ese momento, no crea otra ni borra la base. Comprobado en un emulador (API 34) con una app de prueba; falta la app real.
   - Prueba: con la versión publicada y la sesión iniciada, hacer un cambio en modo avión, actualizar desde la pista interna sin desinstalar y sin abrir antes la app; comprobar la sesión, los datos y el cambio pendiente.
-  - Si se pierde y no es aceptable: publicar antes una versión intermedia, aún con la v9, que guarde la clave en un almacén aparte.
+  - `LegacyDatabaseKey.kt` usa clases internas del plugin: al actualizarlo, comprobar que siguen existiendo. Se puede borrar cuando ya nadie actualice desde la v1.5.0 o anterior.
   - `drift` 2.36 (PR #145) va en la misma versión: si falla la base de datos local, revisar ambos.
 
 ## Dependencias
