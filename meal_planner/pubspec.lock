@@ -1470,10 +1470,10 @@ packages:
     dependency: "direct dev"
     description:
       name: supadart
-      sha256: "3bf58c7f5fa2305475c822e4cfcb7dda7cbb7695f16d15b34ca106fe540e9663"
+      sha256: "3f12f25562845dd0dbe1542789a3cfb0b7ff4d8c6a7df48fc76d6ae8762e2475"
       url: "https://pub.dev"
     source: hosted
-    version: "1.9.3"
+    version: "2.1.1"
   synchronized:
     dependency: transitive
     description:
