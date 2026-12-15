@@ -17,10 +17,10 @@ dependencies:
   go_router: ^14.8.1
   sentry_flutter: ^9.27.0
   firebase_core: ^4.13.0
-  firebase_analytics: ^12.4.6
+  firebase_analytics: ^12.6.1
   logger: ^2.8.0
   flutter_secure_storage: ^9.2.4
-  connectivity_plus: ^7.3.2
+  connectivity_plus: ^7.3.1
   upgrader: ^13.7.0
   in_app_review: ^2.0.10
   google_sign_in: ^7.2.0
@@ -34,27 +34,27 @@ dependencies:
   cached_network_image: ^3.4.1
   flutter_slidable: ^4.0.3
   intl: ^0.20.2
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^2.0.0
   webview_flutter: ^4.14.1
   webview_flutter_android: ^4.14.1
-  web: ^1.1.2
+  web: ^1.1.0
   url_launcher: ^6.3.3
   shared_preferences: ^2.5.6
   drift: ^2.34.3
-  sqlite3: ^3.9.3
+  sqlite3: ^3.5.2
   path_provider: ^2.1.5
   path: ^1.9.1
   uuid: ^4.6.0
-  flutter_local_notifications: ^23.0.4
+  flutter_local_notifications: ^18.0.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  supadart: ^1.9.3
+  supadart: ^2.1.1
   flutter_launcher_icons: ^0.14.3
   drift_dev: ^2.34.5
-  build_runner: ^2.17.1
+  build_runner: ^2.4.15
 
 flutter_launcher_icons:
   android: true

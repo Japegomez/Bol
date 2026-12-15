@@ -1,152 +1,99 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { Image } from "https://deno.land/x/imagescript@1.3.0/mod.ts";
 
-const APP_NAME = "Böl";
+// Data source for the share landing. The HTML itself is rendered by the
+// Cloudflare Worker (cloudflare/share-worker), because Supabase forces
+// `text/plain` on HTML from both Edge Functions and Storage.
+//
+//   /{p|r|h}/<id>?format=json  -> { title, hasPhoto, recipe } (recipe: card
+//                                 without tips/nutrition; null for households)
+//   /{p|r}/<id>/image.jpg      -> 1200x630 JPEG of the recipe photo
+//   /{p|r|h}/<id>              -> 302 to the public share URL
 const FIREBASE_HOST = "https://mealplanner-a818e.web.app";
-const OG_BUCKET = "share-og";
-const PLAY_STORE_URL =
-  "https://play.google.com/store/apps/details?id=com.japegomez.meal_planner";
-const APP_STORE_URL = "https://apps.apple.com/es/app/b%C3%B6l/id6785110375";
+const PHOTO_BUCKET = "recipe-photos";
+const OG_WIDTH = 1200;
+const OG_HEIGHT = 630;
+const CORS = { "Access-Control-Allow-Origin": "*" };
 
-function escapeHtml(s: string): string {
-  return s
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
+type Kind = "r" | "p" | "h";
+type ShareInfo = { title: string; photoPath: string | null; recipe: unknown };
 
-function html({
-  title,
-  description,
-  pageUrl,
-}: {
-  title: string;
-  description: string;
-  pageUrl: string;
-}): string {
-  const t = escapeHtml(title);
-  const d = escapeHtml(description);
-  const u = escapeHtml(pageUrl);
-  const playUrl = escapeHtml(PLAY_STORE_URL);
-  const appUrl = escapeHtml(APP_STORE_URL);
+const RPC: Record<Kind, { name: string; param: string }> = {
+  r: { name: "get_private_share_og", param: "p_token" },
+  p: { name: "get_public_recipe_og", param: "p_recipe_id" },
+  h: { name: "get_household_invite_og", param: "p_code" },
+};
 
-  return `<!DOCTYPE html>
-<html lang="es" prefix="og: https://ogp.me/ns#">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${t}</title>
-    <meta name="description" content="${d}" />
-    <meta property="og:locale" content="es_ES" />
-    <meta property="og:type" content="article" />
-    <meta property="og:site_name" content="${APP_NAME}" />
-    <meta property="og:title" content="${t}" />
-    <meta property="og:description" content="${d}" />
-    <meta property="og:url" content="${u}" />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="${t}" />
-    <meta name="twitter:description" content="${d}" />
-    <style>
-      *{box-sizing:border-box}
-      body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f3ee;color:#1f1a17;font-family:"Segoe UI",system-ui,sans-serif;padding:24px}
-      main{width:min(420px,100%);text-align:center}
-      h1{margin:0 0 8px;font-size:2rem}
-      p{margin:0 0 24px;color:#6b635c;line-height:1.5}
-      .actions{display:flex;flex-direction:column;gap:12px;align-items:center}
-      a.btn{display:inline-block;background:#2f6f5e;color:#fff;text-decoration:none;padding:14px 22px;border-radius:12px;font-weight:600}
-      .hint{margin-top:8px;font-size:0.9rem;color:#6b635c}
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>${t}</h1>
-      <p>${d}</p>
-      <div class="actions">
-        <a class="btn" href="${appUrl}">App Store</a>
-        <a class="btn" href="${playUrl}">Google Play</a>
-      </div>
-      <p class="hint">Si no tienes la app, instálala y vuelve a abrir este enlace.</p>
-    </main>
-  </body>
-</html>`;
-}
-
-function parsePath(pathname: string): { kind: string; id: string } | null {
+function parsePath(
+  pathname: string,
+): { kind: Kind; id: string; image: boolean } | null {
   const parts = pathname.split("/").filter(Boolean);
   const idx = parts.indexOf("share-landing");
-  const seg = idx >= 0 ? parts.slice(idx + 1) : parts;
-  if (seg.length >= 2 && (seg[0] === "r" || seg[0] === "p" || seg[0] === "h")) {
-    return { kind: seg[0], id: seg[1] };
-  }
-  return null;
+  const [kind, id, file] = idx >= 0 ? parts.slice(idx + 1) : parts;
+  if (!id || (kind !== "r" && kind !== "p" && kind !== "h")) return null;
+  return { kind, id, image: file === "image.jpg" };
 }
 
-async function getOgTitle(
-  supabase: ReturnType<typeof createClient>,
-  kind: string,
+async function getShareInfo(
+  supabase: SupabaseClient,
+  kind: Kind,
   id: string,
-): Promise<string | null> {
-  if (kind === "r") {
-    const { data, error } = await supabase.rpc("get_private_share_og", {
-      p_token: id,
-    });
-    if (error || !data?.valid) return null;
-    return data.title as string;
-  }
-  if (kind === "p") {
-    const { data, error } = await supabase.rpc("get_public_recipe_og", {
-      p_recipe_id: id,
-    });
-    if (error || !data?.valid) return null;
-    return data.title as string;
-  }
-  if (kind === "h") {
-    const { data, error } = await supabase.rpc("get_household_invite_og", {
-      p_code: id,
-    });
-    if (error || !data?.valid) return null;
-    return data.title as string;
-  }
-  return null;
+): Promise<ShareInfo | null> {
+  const { name, param } = RPC[kind];
+  const { data, error } = await supabase.rpc(name, { [param]: id });
+  if (error || !data?.valid) return null;
+  return {
+    title: data.title,
+    photoPath: data.photo_path ?? null,
+    recipe: data.preview ?? null,
+  };
 }
 
-/** Publish HTML to Storage (real text/html) and redirect crawlers there. */
-async function publishAndRedirect(
-  supabase: ReturnType<typeof createClient>,
-  supabaseUrl: string,
-  kind: string,
-  id: string,
-  body: string,
-): Promise<Response> {
-  const objectPath = `${kind}/${id}.html`;
-  const bytes = new TextEncoder().encode(body);
-  const { error } = await supabase.storage.from(OG_BUCKET).upload(
-    objectPath,
-    bytes,
-    {
-      contentType: "text/html",
-      upsert: true,
-      cacheControl: "300",
-    },
+/** Cover-crop to the 1200x630 JPEG that link previews expect. */
+async function toOgJpeg(bytes: Uint8Array): Promise<Uint8Array> {
+  const image = await Image.decode(bytes);
+  const scale = Math.max(OG_WIDTH / image.width, OG_HEIGHT / image.height);
+  image.resize(
+    Math.max(OG_WIDTH, Math.round(image.width * scale)),
+    Math.max(OG_HEIGHT, Math.round(image.height * scale)),
   );
-  if (error) {
-    console.error("share-og upload failed", error);
-    return new Response(
-      "Preview temporarily unavailable. Install Böl and open the link again.",
-      { status: 502, headers: { "Content-Type": "text/plain; charset=utf-8" } },
-    );
+  image.crop(
+    Math.floor((image.width - OG_WIDTH) / 2),
+    Math.floor((image.height - OG_HEIGHT) / 2),
+    OG_WIDTH,
+    OG_HEIGHT,
+  );
+  return await image.encodeJPEG(80);
+}
+
+async function photoResponse(
+  supabase: SupabaseClient,
+  photoPath: string | null,
+): Promise<Response> {
+  if (!photoPath) return new Response("Not found", { status: 404 });
+  const { data, error } = await supabase.storage
+    .from(PHOTO_BUCKET)
+    .download(photoPath);
+  if (error || !data) return new Response("Not found", { status: 404 });
+
+  const original = new Uint8Array(await data.arrayBuffer());
+  let body = original;
+  let contentType = "image/jpeg";
+  try {
+    body = new Uint8Array(await toOgJpeg(original));
+  } catch (error) {
+    // E.g. WebP, which the decoder does not support: serve it untouched.
+    console.error("share-landing resize failed, serving original", error);
+    if (photoPath.endsWith(".png")) contentType = "image/png";
+    if (photoPath.endsWith(".webp")) contentType = "image/webp";
   }
 
-  const publicUrl =
-    `${supabaseUrl}/storage/v1/object/public/${OG_BUCKET}/${objectPath}`;
-  return new Response(null, {
-    status: 302,
+  return new Response(body, {
     headers: {
-      Location: publicUrl,
-      "Cache-Control": "public, max-age=60",
-      "Access-Control-Allow-Origin": "*",
+      ...CORS,
+      "Content-Type": contentType,
+      "Cache-Control": "public, max-age=3600",
     },
   });
 }
@@ -165,31 +112,33 @@ Deno.serve(async (req) => {
     return new Response("Not found", { status: 404 });
   }
 
-  const pageUrl = `${FIREBASE_HOST}/${parsed.kind}/${parsed.id}`;
+  if (!parsed.image && url.searchParams.get("format") !== "json") {
+    return new Response(null, {
+      status: 302,
+      headers: { Location: `${FIREBASE_HOST}/${parsed.kind}/${parsed.id}` },
+    });
+  }
 
   try {
     const supabase = createClient(supabaseUrl, serviceKey);
-    const title = await getOgTitle(supabase, parsed.kind, parsed.id);
-    if (title == null) {
-      return new Response("Not found", { status: 404 });
+    const info = await getShareInfo(supabase, parsed.kind, parsed.id);
+
+    if (parsed.image) {
+      return await photoResponse(supabase, info?.photoPath ?? null);
     }
-
-    const description = parsed.kind === "h"
-      ? `Invitación a un hogar en ${APP_NAME}`
-      : `Receta en ${APP_NAME}`;
-
-    const body = html({
-      title,
-      description,
-      pageUrl,
-    });
-
-    return await publishAndRedirect(
-      supabase,
-      supabaseUrl,
-      parsed.kind,
-      parsed.id,
-      body,
+    if (!info) {
+      return Response.json({ error: "not_found" }, {
+        status: 404,
+        headers: CORS,
+      });
+    }
+    return Response.json(
+      {
+        title: info.title,
+        hasPhoto: info.photoPath !== null,
+        recipe: info.recipe,
+      },
+      { headers: { ...CORS, "Cache-Control": "public, max-age=60" } },
     );
   } catch (error) {
     console.error("share-landing error", error);

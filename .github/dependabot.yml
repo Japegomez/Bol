@@ -21,6 +21,25 @@ updates:
       semver-major-days: 14
       semver-minor-days: 5
       semver-patch-days: 3
+    ignore:
+      # Need a newer Flutter than the pinned 3.44.4. Drop these when bumping it.
+      - dependency-name: "web"
+        versions: [">=1.1.2"]
+      - dependency-name: "build_runner"
+        versions: [">=2.17.0"]
+      - dependency-name: "flutter_slidable"
+        versions: [">=5.2.0"]
+      - dependency-name: "sqlite3"
+        versions: [">=3.6.0"]
+      # Needs cooking_notification_service.dart to be adapted.
+      - dependency-name: "flutter_local_notifications"
+        versions: [">=19.0.0"]
+      # Conflicts with flutter_local_notifications 18 (dbus).
+      - dependency-name: "connectivity_plus"
+        versions: [">=7.3.2"]
+      # Tried and reverted in b4a8ae9.
+      - dependency-name: "flutter_riverpod"
+        versions: [">=3.0.0"]
     groups:
       pub-minor-patch:
         applies-to: version-updates
