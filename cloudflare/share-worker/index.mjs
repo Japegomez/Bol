@@ -58,6 +58,7 @@ h2{margin:24px 0 8px;font-size:22px;line-height:28px;font-weight:400;letter-spac
 ul,ol{list-style:none;margin:0;padding:0}
 .hero{display:block;width:100%;height:clamp(240px,40vw,520px);object-fit:cover}
 main{padding:16px 16px 32px}
+.cta{margin:0 0 12px;font-size:16px;line-height:24px;font-weight:500}
 .stores{display:flex;gap:8px}
 .stores a{flex:1;display:flex;align-items:center;justify-content:center;min-height:40px;padding:8px 16px;border-radius:20px;background:var(--primary);color:var(--on-primary);text-decoration:none;font-weight:500;letter-spacing:.1px}
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:16px}
@@ -82,8 +83,7 @@ details[open] .i-expand{transform:rotate(180deg)}
 .steps li{display:flex;gap:12px;padding:8px 0}
 .steps b.num{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--primary-c);color:var(--on-primary-c);font-size:14px;font-weight:500}
 .steps span{white-space:pre-line;padding-top:4px}
-.more{margin-top:24px;padding:16px}
-.more p{margin:0 0 12px}
+.more{margin:24px 0 0;padding:16px}
 .simple{min-height:100vh;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px}
 .simple img{width:96px;height:96px;border-radius:22px;margin-bottom:20px}
 .simple h1{margin-bottom:8px}
@@ -104,7 +104,7 @@ function hiddenSectionsText({ has_tips, has_nutrition }) {
   if (has_nutrition) {
     return "Los valores nutricionales de esta receta están en la app.";
   }
-  return "Guarda esta receta y cocínala paso a paso en la app.";
+  return null;
 }
 
 function recipeBody({ title, photoUrl, recipe }) {
@@ -113,6 +113,7 @@ function recipeBody({ title, photoUrl, recipe }) {
   const steps = recipe.steps ?? [];
   const tags = tagLabels(recipe.tags);
   const origin = originLabel(recipe);
+  const hiddenSections = hiddenSectionsText(recipe);
 
   const times = [
     prep_time != null && `<span>${icon("timer")}Prep: ${prep_time} min</span>`,
@@ -123,6 +124,7 @@ function recipeBody({ title, photoUrl, recipe }) {
     ${photoUrl ? `<img class="hero" src="${escapeHtml(photoUrl)}" alt="" />` : ""}
     <main>
       <h1>${escapeHtml(title)}</h1>
+      <p class="cta">¡Guarda esta receta y muchas más en la app!</p>
       ${STORES}
       <div class="meta">
         <span>${icon("people")}${servings} ${servings === 1 ? "ración" : "raciones"}</span>
@@ -160,10 +162,7 @@ function recipeBody({ title, photoUrl, recipe }) {
               .join("")}</ol>`
           : "Sin pasos"
       }
-      <div class="card more">
-        <p>${hiddenSectionsText(recipe)}</p>
-        ${STORES}
-      </div>
+      ${hiddenSections ? `<p class="card more">${hiddenSections}</p>` : ""}
     </main>`;
 }
 
