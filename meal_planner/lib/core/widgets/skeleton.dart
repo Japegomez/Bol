@@ -173,6 +173,27 @@ class SkeletonList extends StatelessWidget {
   }
 }
 
+/// [SkeletonList] for use inside a [CustomScrollView].
+class SliverSkeletonList extends StatelessWidget {
+  const SliverSkeletonList({required this.item, this.itemCount = 6, super.key});
+
+  final Widget item;
+  final int itemCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return SkeletonPulse(
+      child: SliverPadding(
+        padding: const EdgeInsets.all(16),
+        sliver: SliverList.builder(
+          itemCount: itemCount,
+          itemBuilder: (_, _) => ExcludeSemantics(child: item),
+        ),
+      ),
+    );
+  }
+}
+
 /// Theme-aware placeholder when a recipe card has no photo.
 class RecipePhotoPlaceholder extends StatelessWidget {
   const RecipePhotoPlaceholder({this.child, super.key});

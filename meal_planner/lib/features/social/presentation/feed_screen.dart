@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meal_planner/core/locale/l10n_extension.dart';
+import 'package:meal_planner/core/widgets/pull_to_refresh.dart';
 import 'package:meal_planner/features/recipes/data/recipe_translation_repository.dart';
 import 'package:meal_planner/features/recipes/presentation/list_title_translation_provider.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_tag_filter_bar.dart';
@@ -140,12 +141,14 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
             .valueOrNull ??
         const <String, String>{};
 
-    return RefreshIndicator(
+    return PullToRefresh(
       onRefresh: () => ref.read(feedProvider.notifier).reload(),
       child: PublicRecipeListPhotoGate(
         recipes: state.recipes,
         child: ListView.builder(
           controller: _scrollController,
+          // Keeps pull-to-refresh working when the recipes fit on screen.
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           itemCount: state.recipes.length + (state.isLoadingMore ? 1 : 0),
           itemBuilder: (context, index) {

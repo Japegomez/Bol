@@ -18,6 +18,9 @@ supabase/.temp/
 # Graphify
 /graphify-out
 
+# Wrangler (Cloudflare) cache
+.wrangler/
+
 # Firebase CLI cache
 .firebase/
 

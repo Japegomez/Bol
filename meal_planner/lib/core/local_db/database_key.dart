@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Manages the per-install encryption key for the local drift database.
@@ -12,14 +14,31 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 abstract final class DatabaseKey {
   static const _key = 'meal_planner.db_key';
   static const _storage = FlutterSecureStorage(
-    aOptions: AndroidOptions(encryptedSharedPreferences: true),
     iOptions: IOSOptions(
       accessibility: KeychainAccessibility.first_unlock_this_device,
     ),
   );
 
+  @visibleForTesting
+  static const legacyChannel = MethodChannel(
+    'com.japegomez.meal_planner/legacy_database_key',
+  );
+
   static String? _cached;
   static Future<String>? _inflight;
+
+  @visibleForTesting
+  static void debugReset() {
+    _cached = null;
+    _inflight = null;
+  }
+
+  /// The key as flutter_secure_storage 9 stored it on Android, where version
+  /// 10 does not always migrate it (see LegacyDatabaseKey.kt).
+  static Future<String?> _readLegacyKey() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
+    return legacyChannel.invokeMethod<String>('read');
+  }
 
   /// Returns the existing key, or creates and persists a new 256-bit key.
   /// Concurrent callers share a single in-flight Future so only one
@@ -35,6 +54,15 @@ abstract final class DatabaseKey {
       if (existing != null && existing.isNotEmpty) {
         _cached = existing;
         return existing;
+      }
+
+      // Throws if an old key exists but cannot be read now: creating another
+      // one would make the app delete the database it still opens.
+      final legacy = await _readLegacyKey();
+      if (legacy != null && legacy.isNotEmpty) {
+        await _storage.write(key: _key, value: legacy);
+        _cached = legacy;
+        return legacy;
       }
 
       final random = Random.secure();

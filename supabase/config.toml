@@ -3,9 +3,10 @@
 # This file makes the `verify_jwt` posture of every edge function explicit so
 # it can be reviewed at a glance. By default Supabase requires a valid JWT for
 # function invocations; only `share-landing` is intentionally public because
-# it renders OG preview HTML for link unfurlers (crawlers have no JWT). It
+# it feeds the share landing and link unfurlers (crawlers have no JWT). It
 # uses the service role key internally and exposes no user data beyond the
-# recipe title.
+# recipe card (no tips or nutrition) and photo of a public recipe or of one
+# whose share token is given.
 
 [functions.moderate-image]
 verify_jwt = true

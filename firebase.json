@@ -27,18 +27,18 @@
     ],
     "redirects": [
       {
-        "source": "/r/:token",
-        "destination": "https://hxtynisikjpwlvpdgdbt.supabase.co/functions/v1/share-landing/r/:token",
+        "source": "/r/:id",
+        "destination": "https://bol-share.japego.workers.dev/r/:id",
         "type": 302
       },
       {
-        "source": "/p/:recipeId",
-        "destination": "https://hxtynisikjpwlvpdgdbt.supabase.co/functions/v1/share-landing/p/:recipeId",
+        "source": "/p/:id",
+        "destination": "https://bol-share.japego.workers.dev/p/:id",
         "type": 302
       },
       {
-        "source": "/h/:code",
-        "destination": "https://hxtynisikjpwlvpdgdbt.supabase.co/functions/v1/share-landing/h/:code",
+        "source": "/h/:id",
+        "destination": "https://bol-share.japego.workers.dev/h/:id",
         "type": 302
       }
     ],

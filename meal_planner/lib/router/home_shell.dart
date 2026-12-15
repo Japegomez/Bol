@@ -5,6 +5,7 @@ import 'package:meal_planner/core/locale/l10n_extension.dart';
 import 'package:meal_planner/core/offline/can_edit_offline_provider.dart';
 import 'package:meal_planner/core/review/review_prompt_service.dart';
 import 'package:meal_planner/core/review/weekly_review_prompt.dart';
+import 'package:meal_planner/core/widgets/connectivity_banner.dart';
 import 'package:meal_planner/features/cooking/presentation/cooking_screen.dart';
 import 'package:meal_planner/features/cooking/presentation/cooking_session_provider.dart';
 import 'package:meal_planner/features/cooking/presentation/widgets/cooking_banner.dart';
@@ -112,7 +113,7 @@ class HomeShell extends ConsumerWidget {
       child: Stack(
         children: [
           Scaffold(
-            body: navigationShell,
+            body: OfflineBannerBody(child: navigationShell),
             bottomNavigationBar: IgnorePointer(
               ignoring: blockNav,
               child: cookingSession != null && !cookingSession.isExpanded

@@ -1,6 +1,6 @@
 # Tareas - MealPlanner
 
-> Actualizado: 13/12/2026 — PR #131 follow-ups: review hardening (PopScope, `isIncluded`, speech session, mapas, alérgenos en pasos, tags `*_free`, LLM 400→json_object, cuota/IP) + docs
+> Actualizado: 15/12/2026 — PR #141: página de enlaces compartidos en Cloudflare con vista previa, fix de login, dependencias (`flutter_secure_storage` 10, `drift` 2.36) + docs
 > Metodología: Kanban personal. Actualizar al inicio y al final de cada sesión de trabajo.
 
 ---
@@ -25,7 +25,7 @@
 - [x] Spec + plan: `docs/superpowers/specs/2026-07-21-recipe-whatsapp-share-links-design.md`, `docs/superpowers/plans/2026-07-21-recipe-whatsapp-share-links-plan.md`
 - [x] Migración `025_recipe_share_links.sql` (tabla, RLS lectura con enlace activo, RPCs `get_or_create_recipe_share_link` / `resolve_recipe_share`) aplicada en remoto
 - [x] Firebase Hosting en `mealplanner-a818e.web.app` (landing + `.well-known` AASA / assetlinks; SHA-256 = Play **app signing**)
-  - Landing: mensaje + CTA **Instalar la app** (sin “Abrir en Böl”); paths AASA `/r/*`, `/p/*`, `/h/*`
+  - Redirige la landing al Worker de Cloudflare; paths AASA `/r/*`, `/p/*`, `/h/*`
 - [x] UI compartir en ficha propia y detalle público (Explore); `share_plus` (enlace + texto; **sin** adjuntar foto)
 - [x] Deep links (`app_links`) + pending link tras login; Android App Links + iOS Associated Domains
   - `go_router`: mapeo de URLs Hosting `/p/<id>` → `/home/explore/:id`, `/r/<token>` → `/share/r/:token`, `/h/<code>` → join con `?code=` (también URI completa HTTPS y Supabase landing); `onException` de respaldo
@@ -131,11 +131,12 @@ Variables: `--dart-define-from-file=dart_defines.json` → leídas por `lib/core
   - Multimodal: foto sola → extracción; foto + texto → ambos; dictado nativo (`speech_to_text`) rellena el prompt en cliente
   - Cliente OpenAI-compatible vía secrets `LLM_*` (recomendado Gemini `gemini-3.5-flash-lite` en proyecto GCP **sin** billing; Translation/Vision en proyecto con billing)
   - Documentado en `supabase/README.md`
-- [x] Edge Function **`share-landing`**: landing HTML con meta Open Graph (título; **sin** imagen de receta)
-  - Migraciones `032_share_og_metadata.sql` / `034_share_og_no_photo.sql` / `036_household_invite_og.sql`; `verify_jwt: false`
-  - HTML en Storage (`share-og`) porque Edge Functions en `*.supabase.co` fuerzan `text/plain`
-  - Landing **sin** botón “Abrir en Böl” (solo “Instalar la app”); también aplica a `/h/<code>` (invitación hogar)
-  - Firebase Hosting redirige `/r/*` y `/p/*` → Supabase landing (plan Spark, sin Cloud Functions)
+- [x] Edge Function **`share-landing`**: devuelve el título y la ficha (JSON) y la foto redimensionada (`/image.jpg`) de lo compartido
+  - Migraciones `032_share_og_metadata.sql` / `034_share_og_no_photo.sql` / `036_household_invite_og.sql` / `057_share_og_photo.sql` / `058_share_recipe_preview.sql` / `059_share_recipe_full_card.sql` (057–059 **aplicadas en remoto**); `verify_jwt: false`
+  - El HTML lo genera el Worker de Cloudflare `cloudflare/share-worker`: Edge Functions **y Storage** en `*.supabase.co` fuerzan `text/plain` (el bucket `share-og` ya no se usa)
+  - Landing **sin** botón “Abrir en Böl” (solo App Store y Google Play, bajo el título); también aplica a `/h/<code>` (invitación hogar)
+  - Tests del Worker: `node --test` en `cloudflare/share-worker`; despliegue en `supabase/README.md`
+  - Firebase Hosting redirige `/r/*`, `/p/*` y `/h/*` al Worker (plan Spark, sin Cloud Functions)
 
 ### Servicios externos (observabilidad y UX)
 
@@ -157,6 +158,8 @@ Variables: `--dart-define-from-file=dart_defines.json` → leídas por `lib/core
   - En producción: `error`/`warning` → breadcrumbs Sentry vía `SentryLogOutput`
 - [x] Instalar **`flutter_secure_storage`**
   - Sesión Supabase en Keychain/Keystore: `SecureLocalStorage` + `SecureGotrueAsyncStorage` (`supabase_client.dart`)
+  - Clave de la base de datos local: `DatabaseKey` (`database_key.dart`)
+  - [ ] Validar en Android la actualización de la v9 a la v10 (ver `docs/pending-work.md`)
 - [x] Instalar **`connectivity_plus`**
   - `connectivityProvider` (Riverpod) + banner «Sin conexión» global en `app.dart` (`ConnectivityBanner`)
 - [x] Instalar **`upgrader`**
@@ -276,7 +279,7 @@ Variables: `--dart-define-from-file=dart_defines.json` → leídas por `lib/core
 - [x] Mostrar código de invitación del hogar (copiable al portapapeles)
 - [x] **Invitar por WhatsApp** — enlace HTTPS `/h/<codigo>` (App Links) + mensaje vía `share_plus`
   - Abrir enlace con app → `/home/profile/household/join?code=` con código pre-rellenado
-  - Sin app → landing OG con nombre del hogar + CTA instalar (`036` + `share-landing`)
+  - Sin app → landing con nombre del hogar + CTA instalar (`036` + `share-landing`)
   - Hosting redirect `/h/:code`; AASA `/h/*`; Android `pathPrefix="/h"`
 - [x] Unirse a hogar: input de código → RPC `join_household` (códigos **nuevos** de 8 caracteres, `042`; existentes de 6 siguen válidos; rate-limit de intentos)
   - `join_household_screen.dart` (`initialCode` desde deep link)
@@ -515,8 +518,8 @@ Variables: `--dart-define-from-file=dart_defines.json` → leídas por `lib/core
 
 ### Android — Google Play
 
-- [x] Workflow Codemagic: push a `main` → build release (AAB + IPA); `develop` → CI en GitHub Actions
-- [x] `codemagic.yaml`: publicación automática a track **internal** (`publishing.google_play`, draft)
+- [x] Workflow Codemagic: tag `v*` → build release (AAB + IPA); `develop` → CI en GitHub Actions
+- [x] `codemagic.yaml`: publicación automática a track **internal** (`publishing.google_play`, sin borrador)
 - [x] Grupo env `google_play` + service account JSON en Codemagic
 - [x] `versionCode`: `max(último en Play en todos los tracks, BUILD_NUMBER workflow) + 1` (PR #29)
 - [x] Declaración ID de publicidad: **Sí → Analíticas** (Firebase Analytics; permiso `AD_ID` en manifiesto, PR #30)
@@ -528,7 +531,7 @@ Variables: `--dart-define-from-file=dart_defines.json` → leídas por `lib/core
 
 - [x] Apple Developer Program + firma iOS en Codemagic
 - [x] Primer build iOS release en Codemagic (`.ipa` generado)
-- [x] `codemagic.yaml`: publicación automática a **TestFlight** (`publishing.app_store_connect`)
+- [x] `codemagic.yaml`: publicación automática a **TestFlight** y envío a revisión de la App Store (`publishing.app_store_connect`)
 - [x] Integración App Store Connect API en Codemagic (`Codemagic API Key`) + `APP_STORE_APPLE_ID` en yaml
 - [x] Sincronización build number con TestFlight/App Store + `ITSAppUsesNonExemptEncryption=false`
 - [x] Un solo artefacto IPA/AAB por workflow (evita subidas duplicadas)
@@ -670,12 +673,12 @@ Variables: `--dart-define-from-file=dart_defines.json` → leídas por `lib/core
 
 ## Próximas tareas recomendadas
 
-1. **Mergear** PR [#131](https://github.com/Japegomez/Bol/pull/131) (`develop` → `main`) y validar tag/Codemagic.
+1. **Mergear** PR [#141](https://github.com/Japegomez/Bol/pull/141) (`develop` → `main`), validar tag/Codemagic y **probar en Android la actualización** desde la versión publicada (`docs/pending-work.md`).
 2. **Validar en dispositivo** editar con asistente: apply/undo, `isIncluded` de opcionales, snackbar ~4 s, alergias (también en pasos), descartar con X/atrás tras editar ingredientes sin rebuild.
 3. **Validar en dispositivo** dictado al cerrar/reabrir sheets; mapas zoom/reset/scroll a 1×; badge **Pública**; onboarding preferencias.
 4. **Validar en dispositivo** Explore: sheet de categorías, zoom en mapas, detalle Prep/Cocción y categorías colapsables.
 5. **Validar en dispositivo** assistant (crear): dictado; foto; nutrición; cuotas (inputs inválidos **no** consumen cuota).
-6. **Validar compartir** (prueba cerrada): enlace privado token-gated → ficha → fork; revoke; caducado.
+6. **Validar compartir** (prueba cerrada): enlace privado token-gated → ficha → fork; revoke; caducado; vista previa con foto en un chat real de WhatsApp.
 7. **Validar en dispositivo** invitación hogar: WhatsApp → App Links → unirse.
 8. **Validar planner** / modo cocina / offline cifrado en dispositivo.
 9. **Backlog seguridad** (`docs/pending-work.md`): C5 moderación en upload; migración `053` + `VALIDATE CONSTRAINT` si aún pendiente.

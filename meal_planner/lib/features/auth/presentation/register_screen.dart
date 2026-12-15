@@ -57,7 +57,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       }
     }
 
-    ref.read(authOperationInProgressProvider.notifier).state = true;
+    final inProgress = ref.read(authOperationInProgressProvider.notifier);
+    inProgress.state = true;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -82,7 +83,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       if (!mounted) return;
       setState(() => _errorMessage = e.toString());
     } finally {
-      ref.read(authOperationInProgressProvider.notifier).state = false;
+      inProgress.state = false;
       if (mounted) setState(() => _isLoading = false);
     }
   }

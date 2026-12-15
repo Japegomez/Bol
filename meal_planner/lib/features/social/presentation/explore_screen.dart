@@ -4,16 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:meal_planner/core/locale/l10n_extension.dart';
-import 'package:meal_planner/core/locale/localized_data.dart';
+import 'package:meal_planner/core/widgets/filter_option_button.dart';
+import 'package:meal_planner/core/widgets/pull_to_refresh.dart';
 import 'package:meal_planner/features/onboarding/presentation/onboarding_targets.dart';
 import 'package:meal_planner/features/recipes/data/recipe_translation_repository.dart';
 import 'package:meal_planner/features/recipes/presentation/list_title_translation_provider.dart';
+import 'package:meal_planner/features/recipes/presentation/widgets/category_picker_sheet.dart';
 import 'package:meal_planner/features/regions/domain/region_selection.dart';
 import 'package:meal_planner/features/social/presentation/social_provider.dart';
-import 'package:meal_planner/features/social/presentation/widgets/explore_category_picker_sheet.dart';
 import 'package:meal_planner/features/social/presentation/widgets/public_recipe_card.dart';
 import 'package:meal_planner/features/social/presentation/widgets/social_sort_label.dart';
-import 'package:meal_planner/l10n/app_localizations.dart';
 
 class ExploreScreen extends ConsumerStatefulWidget {
   const ExploreScreen({super.key});
@@ -65,22 +65,15 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   Future<void> _openCategories() async {
     final current = ref.read(exploreFilterProvider);
-    final selected = await showExploreCategoryPickerSheet(
+    final selected = await showCategoryPickerSheet(
       context,
+      tagsProvider: publicTagsProvider,
       initialTags: current.tags,
     );
     if (selected == null || !mounted) return;
     ref.read(exploreFilterProvider.notifier).state = ref
         .read(exploreFilterProvider)
         .copyWith(tags: selected);
-  }
-
-  String? _categoryFilterLabel(AppLocalizations l10n, Set<String> tags) {
-    if (tags.isEmpty) return null;
-    final labels = tags.map((tag) => localizedTagLabel(l10n, tag)).toList()
-      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    if (labels.length <= 2) return labels.join(', ');
-    return '${labels.take(2).join(', ')} +${labels.length - 2}';
   }
 
   void _onSearchChanged(String value) {
@@ -101,7 +94,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final regionLabel = filter.regions.isEmpty
         ? null
         : filter.regions.displayLabel;
-    final categoryLabel = _categoryFilterLabel(l10n, filter.tags);
+    final categoryLabel = categoryFilterLabel(l10n, filter.tags);
 
     return Scaffold(
       appBar: AppBar(
@@ -141,91 +134,131 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   : null,
             ),
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  _ExploreFilterOption(
-                    key: const ValueKey('explore-region-filter'),
-                    icon: Icons.map_outlined,
-                    selectedIcon: Icons.place,
-                    placeholderLabel: l10n.exploreRegionsFilterChip,
-                    selectedLabel: regionLabel,
-                    onPressed: _openRegions,
-                    onCleared: () {
-                      ref.read(exploreFilterProvider.notifier).state = filter
-                          .copyWith(clearRegions: true);
-                      ref.read(exploreRegionSelectionProvider.notifier).state =
-                          const RegionSelection();
-                    },
+          Expanded(
+            child: PullToRefresh(
+              onRefresh: _reload,
+              child: CustomScrollView(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Column(
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                FilterOptionButton(
+                                  key: const ValueKey('explore-region-filter'),
+                                  icon: Icons.map_outlined,
+                                  selectedIcon: Icons.place,
+                                  placeholderLabel:
+                                      l10n.exploreRegionsFilterChip,
+                                  selectedLabel: regionLabel,
+                                  onPressed: _openRegions,
+                                  onCleared: () {
+                                    ref
+                                        .read(exploreFilterProvider.notifier)
+                                        .state = filter.copyWith(
+                                      clearRegions: true,
+                                    );
+                                    ref
+                                            .read(
+                                              exploreRegionSelectionProvider
+                                                  .notifier,
+                                            )
+                                            .state =
+                                        const RegionSelection();
+                                  },
+                                ),
+                                FilterOptionButton(
+                                  key: const ValueKey(
+                                    'explore-category-filter',
+                                  ),
+                                  icon: Icons.sell_outlined,
+                                  selectedIcon: Icons.sell,
+                                  placeholderLabel:
+                                      l10n.exploreCategoriesFilterChip,
+                                  selectedLabel: categoryLabel,
+                                  onPressed: _openCategories,
+                                  onCleared: () {
+                                    ref
+                                        .read(exploreFilterProvider.notifier)
+                                        .state = filter.copyWith(
+                                      clearTags: true,
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        SocialSortLabel<String>(
+                          label: sortLabel,
+                          value: filter.sort,
+                          options: [
+                            SocialSortOption(
+                              value: 'recent',
+                              label: l10n.mostRecent,
+                            ),
+                            SocialSortOption(
+                              value: 'top',
+                              label: l10n.topRated,
+                            ),
+                          ],
+                          onSelected: (sort) {
+                            ref.read(exploreFilterProvider.notifier).state =
+                                filter.copyWith(sort: sort);
+                          },
+                        ),
+                      ],
+                    ),
                   ),
-                  _ExploreFilterOption(
-                    key: const ValueKey('explore-category-filter'),
-                    icon: Icons.sell_outlined,
-                    selectedIcon: Icons.sell,
-                    placeholderLabel: l10n.exploreCategoriesFilterChip,
-                    selectedLabel: categoryLabel,
-                    onPressed: _openCategories,
-                    onCleared: () {
-                      ref.read(exploreFilterProvider.notifier).state = filter
-                          .copyWith(clearTags: true);
-                    },
-                  ),
+                  _buildResults(context, exploreState),
                 ],
               ),
             ),
           ),
-          SocialSortLabel<String>(
-            label: sortLabel,
-            value: filter.sort,
-            options: [
-              SocialSortOption(value: 'recent', label: l10n.mostRecent),
-              SocialSortOption(value: 'top', label: l10n.topRated),
-            ],
-            onSelected: (sort) {
-              ref.read(exploreFilterProvider.notifier).state = filter.copyWith(
-                sort: sort,
-              );
-            },
-          ),
-          Expanded(child: _buildBody(context, exploreState)),
         ],
       ),
     );
   }
 
-  Widget _buildBody(BuildContext context, ExploreRecipesState state) {
+  /// Sliver with the recipes, or with the loading, error or empty state.
+  Widget _buildResults(BuildContext context, ExploreRecipesState state) {
     if (state.isLoading && state.recipes.isEmpty) {
-      return const PublicRecipeCardSkeletonList();
+      return const PublicRecipeCardSkeletonSliver();
     }
 
     if (state.error != null && state.recipes.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(context.l10n.errorWithMessage(state.error!)),
-            const SizedBox(height: 8),
-            FilledButton(
-              onPressed: () =>
-                  ref.read(exploreRecipesProvider.notifier).reload(),
-              child: Text(context.l10n.retry),
-            ),
-          ],
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(context.l10n.errorWithMessage(state.error!)),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: () =>
+                    ref.read(exploreRecipesProvider.notifier).reload(),
+                child: Text(context.l10n.retry),
+              ),
+            ],
+          ),
         ),
       );
     }
 
     if (state.recipes.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: _reload,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
+      return SliverPadding(
+        padding: const EdgeInsets.all(16),
+        sliver: SliverList.list(
           children: [
             const SizedBox(height: 48),
             Icon(
@@ -259,13 +292,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             .valueOrNull ??
         const <String, String>{};
 
-    return RefreshIndicator(
-      onRefresh: _reload,
-      child: PublicRecipeListPhotoGate(
-        recipes: state.recipes,
-        child: ListView.builder(
-          controller: _scrollController,
-          padding: const EdgeInsets.all(16),
+    return PublicRecipeListPhotoGate(
+      recipes: state.recipes,
+      placeholder: const PublicRecipeCardSkeletonSliver(),
+      child: SliverPadding(
+        padding: const EdgeInsets.all(16),
+        sliver: SliverList.builder(
           itemCount: state.recipes.length + (state.isLoadingMore ? 1 : 0),
           itemBuilder: (context, index) {
             if (index >= state.recipes.length) {
@@ -278,61 +310,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             );
           },
         ),
-      ),
-    );
-  }
-}
-
-class _ExploreFilterOption extends StatelessWidget {
-  const _ExploreFilterOption({
-    super.key,
-    required this.icon,
-    required this.selectedIcon,
-    required this.placeholderLabel,
-    required this.selectedLabel,
-    required this.onPressed,
-    required this.onCleared,
-  });
-
-  static const _filterColor = Color(0xFF1B5E20);
-
-  final IconData icon;
-  final IconData selectedIcon;
-  final String placeholderLabel;
-  final String? selectedLabel;
-  final VoidCallback onPressed;
-  final VoidCallback onCleared;
-
-  @override
-  Widget build(BuildContext context) {
-    if (selectedLabel != null) {
-      return InputChip(
-        avatar: Icon(selectedIcon, size: 18, color: Colors.white),
-        label: Text(
-          selectedLabel!,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        onPressed: onPressed,
-        onDeleted: onCleared,
-        backgroundColor: _filterColor,
-        deleteIconColor: Colors.white,
-        side: BorderSide.none,
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      );
-    }
-
-    return FilledButton.icon(
-      onPressed: onPressed,
-      icon: Icon(icon, size: 18),
-      label: Text(placeholderLabel),
-      style: FilledButton.styleFrom(
-        backgroundColor: _filterColor,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        textStyle: const TextStyle(fontWeight: FontWeight.w700),
       ),
     );
   }

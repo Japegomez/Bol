@@ -1,9 +1,7 @@
-import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meal_planner/core/locale/l10n_extension.dart';
-import 'package:meal_planner/features/connectivity/connectivity_notifier.dart';
+import 'package:meal_planner/core/offline/can_edit_offline_provider.dart';
 
 /// Persistent offline banner shown as a [MaterialBanner] inside the nearest
 /// [Scaffold]. Sits below the AppBar so it never covers titles or buttons.
@@ -14,16 +12,27 @@ class ConnectivityBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final connectivity = ref.watch(connectivityProvider);
-    final isOffline =
-        !kIsWeb &&
-        connectivity.maybeWhen(
-          data: (results) =>
-              results.isEmpty || results.contains(ConnectivityResult.none),
-          orElse: () => false,
-        );
+    return _OfflineBannerListener(
+      isOffline: ref.watch(isOfflineProvider),
+      child: child,
+    );
+  }
+}
 
-    return _OfflineBannerListener(isOffline: isOffline, child: child);
+/// Body of a root [Scaffold] without an AppBar. There the offline banner
+/// already clears the status bar, so the content must not do it again.
+class OfflineBannerBody extends ConsumerWidget {
+  const OfflineBannerBody({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return MediaQuery.removePadding(
+      context: context,
+      removeTop: ref.watch(isOfflineProvider),
+      child: child,
+    );
   }
 }
 
@@ -57,16 +66,16 @@ class _OfflineBannerListenerState extends State<_OfflineBannerListener> {
     if (messenger == null) return;
     messenger.clearMaterialBanners();
     if (widget.isOffline) {
+      final theme = Theme.of(context);
+      final foreground = theme.colorScheme.onError;
       messenger.showMaterialBanner(
         MaterialBanner(
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
-          leading: const Icon(Icons.wifi_off, color: Colors.white, size: 18),
-          backgroundColor: Theme.of(context).colorScheme.error,
+          leading: Icon(Icons.wifi_off, color: foreground, size: 18),
+          backgroundColor: theme.colorScheme.error,
           content: Text(
             context.l10n.noConnection,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: Colors.white),
+            style: theme.textTheme.bodySmall?.copyWith(color: foreground),
           ),
           actions: const [SizedBox.shrink()],
         ),

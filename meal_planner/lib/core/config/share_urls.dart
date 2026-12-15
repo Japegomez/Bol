@@ -2,9 +2,10 @@ import 'package:meal_planner/core/config/app_branding.dart';
 
 /// Base URL for recipe share links (Firebase Hosting → App Links).
 ///
-/// WhatsApp/link crawlers: Hosting redirects to `share-landing`, which publishes
-/// a title-only HTML page to Supabase Storage (`text/html`). Edge Functions on
-/// `*.supabase.co` are forced to `text/plain`, so Storage is used for the page.
+/// Without the app, Hosting redirects to the Cloudflare Worker that renders the
+/// landing and its link preview (`cloudflare/share-worker`), with data from the
+/// `share-landing` Edge Function. The page cannot live on `*.supabase.co`: Edge
+/// Functions and Storage both force HTML to `text/plain`.
 abstract final class ShareUrls {
   static const supabaseProjectRef = 'hxtynisikjpwlvpdgdbt';
 
@@ -24,6 +25,11 @@ abstract final class ShareUrls {
   static const supabaseHost = '$supabaseProjectRef.supabase.co';
 
   static String privateLink(String token) => '$base/r/$token';
+
+  /// Photo of a privately shared recipe. [version] busts the image cache when
+  /// the recipe changes.
+  static String privatePhotoUrl(String token, {required DateTime version}) =>
+      '$landingBase/r/$token/image.jpg?v=${version.millisecondsSinceEpoch}';
 
   static String publicLink(String recipeId) => '$base/p/$recipeId';
 
