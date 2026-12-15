@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+    show TargetPlatform, defaultTargetPlatform, kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,10 +18,10 @@ class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  ConsumerState<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => LoginScreenState();
 }
 
-class _LoginScreenState extends ConsumerState<LoginScreen> {
+class LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -40,19 +40,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       (defaultTargetPlatform == TargetPlatform.iOS ||
           defaultTargetPlatform == TargetPlatform.macOS);
 
+  /// Drives [_runAuth] from tests, including after this screen is disposed.
+  @visibleForTesting
+  Future<void> debugRunAuth(Future<void> Function() action) => _runAuth(action);
+
   Future<void> _runAuth(Future<void> Function() action) async {
     final l10n = context.l10n;
+    // Held across the await: a successful OAuth redirect disposes this screen
+    // before the future finishes, and WidgetRef throws once that happens.
+    final inProgress = ref.read(authOperationInProgressProvider.notifier);
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
-    ref.read(authOperationInProgressProvider.notifier).state = true;
+    inProgress.state = true;
     try {
       await action();
       // Native Google/Apple can leave authStateProvider out of sync if Supabase's
       // auth stream errored on a deeplink. Reconcile from the persisted session.
-      await _ensureAuthStateVisible();
+      await _ensureAuthStateVisible(container);
     } on AuthCancelledException {
       // User dismissed the provider sheet — no error banner.
     } on AuthException catch (e) {
@@ -63,21 +71,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       // Don't surface raw exception details; show a generic message.
       if (mounted) setState(() => _errorMessage = l10n.genericErrorMessage);
     } finally {
-      ref.read(authOperationInProgressProvider.notifier).state = false;
+      inProgress.state = false;
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
   /// If Supabase has a session but [authStateProvider] is not authenticated,
   /// rebuild the stream so GoRouter redirects into the app.
-  Future<void> _ensureAuthStateVisible() async {
-    final session = ref.read(authRepositoryProvider).currentSession;
+  Future<void> _ensureAuthStateVisible(ProviderContainer container) async {
+    final session = container.read(authRepositoryProvider).currentSession;
     if (session == null) return;
 
-    final auth = ref.read(authStateProvider).valueOrNull;
+    final auth = container.read(authStateProvider).valueOrNull;
     if (auth is AuthAuthenticated) return;
 
-    ref.invalidate(authStateProvider);
+    container.invalidate(authStateProvider);
     // Allow the new stream subscription to emit before GoRouter refreshes.
     await Future<void>.delayed(Duration.zero);
   }
