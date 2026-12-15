@@ -98,10 +98,11 @@ class RecipeShareRepository {
       ingredients: ingredients,
       steps: steps,
       nutrition: nutrition,
-      // Shared-recipe photos are not readable via storage RLS after the C2
-      // fix; display without a photo. Restore later via a token-gated
-      // signing endpoint.
-      photoDisplayUrl: null,
+      // Storage RLS hides this photo from the recipient, so it comes from the
+      // token-gated Edge Function instead of a signed URL.
+      photoDisplayUrl: (recipe.photoUrl ?? '').isEmpty
+          ? null
+          : ShareUrls.privatePhotoUrl(token, version: recipe.updatedAt),
       forkedFromId: (forkedFromId == null || forkedFromId.isEmpty)
           ? null
           : forkedFromId,

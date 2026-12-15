@@ -131,11 +131,11 @@ Variables: `--dart-define-from-file=dart_defines.json` → leídas por `lib/core
   - Multimodal: foto sola → extracción; foto + texto → ambos; dictado nativo (`speech_to_text`) rellena el prompt en cliente
   - Cliente OpenAI-compatible vía secrets `LLM_*` (recomendado Gemini `gemini-3.5-flash-lite` en proyecto GCP **sin** billing; Translation/Vision en proyecto con billing)
   - Documentado en `supabase/README.md`
-- [x] Edge Function **`share-landing`**: landing HTML con meta Open Graph (título; **sin** imagen de receta)
-  - Migraciones `032_share_og_metadata.sql` / `034_share_og_no_photo.sql` / `036_household_invite_og.sql`; `verify_jwt: false`
-  - HTML en Storage (`share-og`) porque Edge Functions en `*.supabase.co` fuerzan `text/plain`
+- [x] Edge Function **`share-landing`**: devuelve el título (JSON) y la foto redimensionada (`/image.jpg`) de lo compartido
+  - Migraciones `032_share_og_metadata.sql` / `034_share_og_no_photo.sql` / `036_household_invite_og.sql` / `057_share_og_photo.sql`; `verify_jwt: false`
+  - El HTML lo genera el Worker de Cloudflare `cloudflare/share-worker`: Edge Functions **y Storage** en `*.supabase.co` fuerzan `text/plain` (el bucket `share-og` ya no se usa)
   - Landing **sin** botón “Abrir en Böl” (solo “Instalar la app”); también aplica a `/h/<code>` (invitación hogar)
-  - Firebase Hosting redirige `/r/*` y `/p/*` → Supabase landing (plan Spark, sin Cloud Functions)
+  - Firebase Hosting redirige `/r/*`, `/p/*` y `/h/*` al Worker (plan Spark, sin Cloud Functions)
 
 ### Servicios externos (observabilidad y UX)
 
@@ -276,7 +276,7 @@ Variables: `--dart-define-from-file=dart_defines.json` → leídas por `lib/core
 - [x] Mostrar código de invitación del hogar (copiable al portapapeles)
 - [x] **Invitar por WhatsApp** — enlace HTTPS `/h/<codigo>` (App Links) + mensaje vía `share_plus`
   - Abrir enlace con app → `/home/profile/household/join?code=` con código pre-rellenado
-  - Sin app → landing OG con nombre del hogar + CTA instalar (`036` + `share-landing`)
+  - Sin app → landing con nombre del hogar + CTA instalar (`036` + `share-landing`)
   - Hosting redirect `/h/:code`; AASA `/h/*`; Android `pathPrefix="/h"`
 - [x] Unirse a hogar: input de código → RPC `join_household` (códigos **nuevos** de 8 caracteres, `042`; existentes de 6 siguen válidos; rate-limit de intentos)
   - `join_household_screen.dart` (`initialCode` desde deep link)

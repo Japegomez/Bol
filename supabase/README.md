@@ -100,6 +100,20 @@ supabase functions deploy translate-titles
 
 `translate-recipe` traduce la receta completa (título, tips, nombres de ingredientes y pasos) y la cachea en `recipe_translations`. `translate-titles` traduce en lote solo los títulos visibles en listas (Descubrir, Feed, recetario) y los cachea en `recipe_title_translations`. Unidades, categorías y tags son claves estables y se localizan en el cliente (no se traducen con Google).
 
+## Enlaces compartidos: `share-landing` + Worker de Cloudflare
+
+Supabase fuerza `text/plain` en el HTML (Edge Functions y Storage), así que la página y la vista previa de WhatsApp las genera `cloudflare/share-worker` (plan gratuito, sin dominio propio). Orden de despliegue:
+
+```bash
+# 1. Migraciones 057, 058 y 059 (SQL Editor o supabase db push)
+# 2. Datos y foto
+supabase functions deploy share-landing --no-verify-jwt
+# 3. Página (la primera vez: npx wrangler login)
+(cd cloudflare/share-worker && node --test && npx wrangler deploy)
+# 4. Logo de respaldo y redirects de /r, /p y /h al Worker (firebase.json)
+firebase deploy --only hosting
+```
+
 ## Edge Function: asistente IA de recetas
 
 La función `recipe-assistant` genera o edita fichas de receta, estima nutrición, sugiere etiquetas y parsea ingredientes/pasos usando un proveedor LLM compatible con la API de OpenAI.

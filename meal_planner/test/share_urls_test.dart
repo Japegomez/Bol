@@ -111,6 +111,16 @@ void main() {
       );
     });
 
+    test('builds private photo URL versioned by update time', () {
+      expect(
+        ShareUrls.privatePhotoUrl(
+          'tok',
+          version: DateTime.fromMillisecondsSinceEpoch(42),
+        ),
+        'https://hxtynisikjpwlvpdgdbt.supabase.co/functions/v1/share-landing/r/tok/image.jpg?v=42',
+      );
+    });
+
     test('ignores unrelated hosts and paths', () {
       expect(
         ShareUrls.appLocationForIncomingUri(
