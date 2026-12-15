@@ -86,7 +86,7 @@ En CI, el **build number** no viene del `+1` de `pubspec.yaml`: Codemagic lo cal
 | **versionName** / `CFBundleShortVersionString` | Tag de la release (`CM_TAG`, p. ej. `v1.6.0` → `1.6.0`) |
 | **versionCode** / `CFBundleVersion` | `max(último en Play en todos los tracks, BUILD_NUMBER del workflow) + 1` |
 
-- La versión visible la calcula `semantic-release` con los Conventional Commits (`feat` → minor, `fix`/`perf` → patch, `!` → major). No la edites a mano. Sin commits de esos tipos no hay tag ni build.
+- La versión visible la calcula `semantic-release` con los Conventional Commits (`feat` → minor, `fix`/`perf` → patch, `!` o footer `BREAKING CHANGE` → major). No la edites a mano. Sin commits que requieran una nueva versión, no hay tag ni build.
 - No hace falta tocar el número tras el `+` para releases de Codemagic; el `+1` del repo solo aplica a builds locales.
 - Android consulta **todos los tracks** de Play (no solo `internal`): el `versionCode` es global por app.
 - Si la API de Play falla, se usa el contador del workflow; en ese caso sube `BUILD_NUMBER_OFFSET` si hace falta.
@@ -340,7 +340,7 @@ Repite el paso 6 con **Workflow: iOS Release**.
 Tras builds manuales OK:
 
 1. Merge `develop` → `main` en GitHub (PR recomendado)
-2. Cada push a `main` disparará Android + iOS automáticamente (según yaml)
+2. Si el merge genera una versión, su tag `v*` disparará Android + iOS automáticamente (según yaml)
 
 Para integración continua en `develop`: sigue usando **GitHub Actions** (no Codemagic).
 

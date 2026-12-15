@@ -9,8 +9,10 @@ import { Image } from "https://deno.land/x/imagescript@1.3.0/mod.ts";
 //   /{p|r|h}/<id>?format=json  -> { title, hasPhoto, recipe } (recipe: card
 //                                 without tips/nutrition; null for households)
 //   /{p|r}/<id>/image.jpg      -> 1200x630 JPEG of the recipe photo
-//   /{p|r|h}/<id>              -> 302 to the public share URL
-const FIREBASE_HOST = "https://mealplanner-a818e.web.app";
+//   /{p|r|h}/<id>              -> 302 to the Worker page. Not to the public
+//                                 share URL: a Hosting version that still
+//                                 redirects here would loop.
+const SHARE_PAGE_HOST = "https://bol-share.japego.workers.dev";
 const PHOTO_BUCKET = "recipe-photos";
 const OG_WIDTH = 1200;
 const OG_HEIGHT = 630;
@@ -53,17 +55,17 @@ async function getShareInfo(
 /** Cover-crop to the 1200x630 JPEG that link previews expect. */
 async function toOgJpeg(bytes: Uint8Array): Promise<Uint8Array> {
   const image = await Image.decode(bytes);
-  const scale = Math.max(OG_WIDTH / image.width, OG_HEIGHT / image.height);
-  image.resize(
-    Math.max(OG_WIDTH, Math.round(image.width * scale)),
-    Math.max(OG_HEIGHT, Math.round(image.height * scale)),
-  );
+  // Crop before resizing, so a very tall or wide photo is never enlarged whole.
+  const scale = Math.min(image.width / OG_WIDTH, image.height / OG_HEIGHT);
+  const width = Math.max(1, Math.round(OG_WIDTH * scale));
+  const height = Math.max(1, Math.round(OG_HEIGHT * scale));
   image.crop(
-    Math.floor((image.width - OG_WIDTH) / 2),
-    Math.floor((image.height - OG_HEIGHT) / 2),
-    OG_WIDTH,
-    OG_HEIGHT,
+    Math.floor((image.width - width) / 2),
+    Math.floor((image.height - height) / 2),
+    width,
+    height,
   );
+  image.resize(OG_WIDTH, OG_HEIGHT);
   return await image.encodeJPEG(80);
 }
 
@@ -115,7 +117,7 @@ Deno.serve(async (req) => {
   if (!parsed.image && url.searchParams.get("format") !== "json") {
     return new Response(null, {
       status: 302,
-      headers: { Location: `${FIREBASE_HOST}/${parsed.kind}/${parsed.id}` },
+      headers: { Location: `${SHARE_PAGE_HOST}/${parsed.kind}/${parsed.id}` },
     });
   }
 

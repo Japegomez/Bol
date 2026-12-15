@@ -18,6 +18,8 @@ const PLURALS = {
 const invert = (map) =>
   Object.fromEntries(Object.entries(map).map(([key, value]) => [value, key]));
 const SINGULARS = invert(PLURALS);
+// Units and tags are user text: "constructor" must not hit Object.prototype.
+const lookup = (map, key) => (Object.hasOwn(map, key) ? map[key] : key);
 
 export function ingredientLabel({ name, quantity, unit, is_to_taste }) {
   const label = name.toLowerCase();
@@ -25,8 +27,8 @@ export function ingredientLabel({ name, quantity, unit, is_to_taste }) {
   if (quantity == null) return label;
   if (!unit) return `${quantity} ${label}`;
   if (ABBREVIATED_UNITS.has(unit)) return `${quantity}${unit} de ${label}`;
-  const singular = SINGULARS[unit] ?? unit;
-  const shown = quantity > 1 ? (PLURALS[singular] ?? singular) : singular;
+  const singular = lookup(SINGULARS, unit);
+  const shown = quantity > 1 ? lookup(PLURALS, singular) : singular;
   return `${quantity} ${shown} de ${label}`;
 }
 
@@ -79,7 +81,7 @@ export function tagLabels(tags) {
     (tags ?? [])
       .map((tag) => tag.trim())
       .filter(Boolean)
-      .map((tag) => LEGACY_TAGS[tag] ?? tag),
+      .map((tag) => lookup(LEGACY_TAGS, tag)),
   );
   return [
     ...TAG_KEYS.filter((key) => keys.has(key)).map((key) => TAGS[key]),

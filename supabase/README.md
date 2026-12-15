@@ -102,15 +102,17 @@ supabase functions deploy translate-titles
 
 ## Enlaces compartidos: `share-landing` + Worker de Cloudflare
 
-Supabase fuerza `text/plain` en el HTML (Edge Functions y Storage), así que la página y la vista previa de WhatsApp las genera `cloudflare/share-worker` (plan gratuito, sin dominio propio). Orden de despliegue:
+Supabase fuerza `text/plain` en el HTML (Edge Functions y Storage), así que la página y la vista previa de WhatsApp las genera `cloudflare/share-worker` (plan gratuito, sin dominio propio).
+
+`share-landing` redirige las peticiones sin `?format=json` al Worker, no a Firebase Hosting. Así `/r`, `/p` y `/h` funcionan tanto con los redirects antiguos de Hosting (→ `share-landing` → Worker) como con los nuevos (→ Worker), sin bucle durante la transición. Orden de despliegue (no pases al siguiente paso si falla uno):
 
 ```bash
-# 1. Migraciones 057, 058 y 059 (SQL Editor o supabase db push)
-# 2. Datos y foto
-supabase functions deploy share-landing --no-verify-jwt
-# 3. Página (la primera vez: npx wrangler login)
+# 1. Migraciones 057, 058 y 059 (SQL Editor o supabase db push). Compatibles con la función anterior
+# 2. Página; todavía no recibe tráfico (la primera vez: npx wrangler login)
 (cd cloudflare/share-worker && node --test && npx wrangler deploy)
-# 4. Logo de respaldo y redirects de /r, /p y /h al Worker (firebase.json)
+# 3. Datos y foto. Desde aquí los redirects antiguos ya llegan al Worker
+supabase functions deploy share-landing --no-verify-jwt
+# 4. Logo de respaldo y redirects directos de /r, /p y /h al Worker (firebase.json)
 firebase deploy --only hosting
 ```
 

@@ -131,6 +131,16 @@ test("ingredient labels match the app", () => {
   assert.equal(label("Perejil", null, "rama"), "perejil");
 });
 
+test("units and tags named like Object.prototype members stay as typed", () => {
+  for (const word of ["constructor", "toString", "__proto__"]) {
+    assert.equal(
+      ingredientLabel({ name: "Ajo", quantity: 2, unit: word }),
+      `2 ${word} de ajo`,
+    );
+    assert.deepEqual(tagLabels([word]), [word]);
+  }
+});
+
 test("without a photo it uses the logo", async () => {
   const { body } = await get(
     "/h/ABC123",
