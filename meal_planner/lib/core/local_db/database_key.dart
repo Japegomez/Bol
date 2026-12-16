@@ -19,6 +19,11 @@ abstract final class DatabaseKey {
     ),
   );
 
+  /// Finds the key whatever its accessibility. Early builds stored it as
+  /// `unlocked`, and version 10 of the plugin only returns items that match the
+  /// requested one; creating a new key then fails with errSecDuplicateItem.
+  static const _anyKeychainItem = IOSOptions(accessibility: null);
+
   @visibleForTesting
   static const legacyChannel = MethodChannel(
     'com.japegomez.meal_planner/legacy_database_key',
@@ -50,7 +55,10 @@ abstract final class DatabaseKey {
 
   static Future<String> _getOrCreate() async {
     try {
-      final existing = await _storage.read(key: _key);
+      final existing = await _storage.read(
+        key: _key,
+        iOptions: _anyKeychainItem,
+      );
       if (existing != null && existing.isNotEmpty) {
         _cached = existing;
         return existing;
