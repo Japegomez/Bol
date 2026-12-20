@@ -23,6 +23,11 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
   List<Rect> _targetRects = const [];
   int _measureGeneration = 0;
 
+  /// Step whose card is on screen. It only advances once the new step's
+  /// targets have been measured, so copy and position change together and the
+  /// card never appears at the previous step's spot and then slides away.
+  int? _displayedStep;
+
   @override
   void initState() {
     super.initState();
@@ -65,7 +70,10 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
     final rects = OnboardingTargets.boundsForTargets(targets);
 
     if (!mounted) return;
-    setState(() => _targetRects = rects);
+    setState(() {
+      _displayedStep = step;
+      _targetRects = rects;
+    });
   }
 
   Rect? get _layoutRect {
@@ -96,10 +104,9 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final step = ref.watch(onboardingTourStepProvider);
+    ref.watch(onboardingTourStepProvider);
     final tour = ref.read(onboardingTourStepProvider.notifier);
-    final isLast = tour.isLastStep;
-    final copy = _copyForStep(l10n, step);
+    final step = _displayedStep;
     final mediaQuery = MediaQuery.of(context);
     final screenSize = mediaQuery.size;
     // viewPadding keeps system gesture/nav bars on Android edge-to-edge;
@@ -136,6 +143,36 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
       targetRect: _layoutRect,
     );
 
+    Widget card = const SizedBox.shrink(key: ValueKey<String>('pending'));
+    if (step != null) {
+      final copy = _copyForStep(l10n, step);
+      final isLast = step == onboardingTourSteps.length - 1;
+      card = _PositionedCard(
+        key: ValueKey<int>(step),
+        left: cardLayout.left,
+        top: cardLayout.top,
+        width: cardWidth,
+        child: _OnboardingCard(
+          cardWidth: cardWidth,
+          title: copy.title,
+          body: copy.body,
+          step: step,
+          totalSteps: onboardingTourSteps.length,
+          showPrevious: step > 0,
+          isLast: isLast,
+          pointerOnTop: cardLayout.pointerOnTop,
+          pointerOffset: cardLayout.pointerOffset,
+          skipLabel: l10n.onboardingSkip,
+          previousLabel: l10n.onboardingPrevious,
+          nextLabel: l10n.onboardingNext,
+          finishLabel: l10n.onboardingFinish,
+          onSkip: tour.skip,
+          onPrevious: tour.previous,
+          onNext: tour.next,
+        ),
+      );
+    }
+
     return Positioned.fill(
       child: Material(
         color: Colors.transparent,
@@ -153,49 +190,16 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
                 ),
               ),
             ),
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 280),
-              curve: Curves.easeOutCubic,
-              left: cardLayout.left,
-              top: cardLayout.top,
-              width: cardWidth,
+            // Each card fades in already at its own position (the outgoing one
+            // fades out where it was) instead of sliding between targets.
+            Positioned.fill(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
                 switchInCurve: Curves.easeOut,
                 switchOutCurve: Curves.easeIn,
-                transitionBuilder: (child, animation) {
-                  return FadeTransition(
-                    opacity: animation,
-                    child: ScaleTransition(
-                      scale: Tween<double>(begin: 0.96, end: 1).animate(
-                        CurvedAnimation(
-                          parent: animation,
-                          curve: Curves.easeOutBack,
-                        ),
-                      ),
-                      child: child,
-                    ),
-                  );
-                },
-                child: _OnboardingCard(
-                  key: ValueKey<int>(step),
-                  cardWidth: cardWidth,
-                  title: copy.title,
-                  body: copy.body,
-                  step: step,
-                  totalSteps: onboardingTourSteps.length,
-                  showPrevious: step > 0,
-                  isLast: isLast,
-                  pointerOnTop: cardLayout.pointerOnTop,
-                  pointerOffset: cardLayout.pointerOffset,
-                  skipLabel: l10n.onboardingSkip,
-                  previousLabel: l10n.onboardingPrevious,
-                  nextLabel: l10n.onboardingNext,
-                  finishLabel: l10n.onboardingFinish,
-                  onSkip: tour.skip,
-                  onPrevious: tour.previous,
-                  onNext: tour.next,
-                ),
+                transitionBuilder: (child, animation) =>
+                    FadeTransition(opacity: animation, child: child),
+                child: card,
               ),
             ),
           ],
@@ -205,9 +209,46 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
   }
 }
 
+/// Fills the overlay and places [child] at its final spot, with a short
+/// scale-in so each step still "pops" without moving across the screen.
+class _PositionedCard extends StatelessWidget {
+  const _PositionedCard({
+    required super.key,
+    required this.left,
+    required this.top,
+    required this.width,
+    required this.child,
+  });
+
+  final double left;
+  final double top;
+  final double width;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned(
+          left: left,
+          top: top,
+          width: width,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.96, end: 1),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutBack,
+            builder: (context, scale, child) =>
+                Transform.scale(scale: scale, child: child),
+            child: child,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _OnboardingCard extends StatelessWidget {
   const _OnboardingCard({
-    required super.key,
     required this.cardWidth,
     required this.title,
     required this.body,

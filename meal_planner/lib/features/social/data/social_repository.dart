@@ -315,7 +315,9 @@ class SocialRepository {
   Future<PublicProfileData> fetchPublicProfile(String userId) async {
     final profileData = await supabase
         .from(Profile.table_name)
-        .select()
+        // Only these columns are granted to `authenticated` (migration 049);
+        // `select()` (= `*`) fails with "permission denied for table profiles".
+        .select('id, username, avatar_url, created_at')
         .eq(Profile.c_id, userId)
         .maybeSingle();
 
