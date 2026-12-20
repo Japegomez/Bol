@@ -23,6 +23,7 @@ import 'package:meal_planner/features/recipes/presentation/widgets/category_pick
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_assistant_prompt_sheet.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_creation_options_sheet.dart';
 import 'package:meal_planner/features/recipes/presentation/widgets/recipe_photo_import_sheet.dart';
+import 'package:meal_planner/features/regions/domain/spain_regions.dart';
 import 'package:meal_planner/features/social/presentation/widgets/social_sort_label.dart';
 
 class RecipeListScreen extends ConsumerStatefulWidget {
@@ -566,6 +567,13 @@ class _RecipeCard extends ConsumerWidget {
     final favoriteBusy = ref
         .watch(favoriteInFlightIdsProvider)
         .contains(recipe.id);
+    final origin = RecipeOrigin.fromCodes(
+      recipe.originCommunity,
+      recipe.originProvince,
+      locality: recipe.originLocality,
+    );
+    final metaStyle = Theme.of(context).textTheme.bodySmall;
+    final metaIconColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -645,13 +653,30 @@ class _RecipeCard extends ConsumerWidget {
                     Icon(
                       recipe.isPublic ? Icons.public : Icons.lock_outline,
                       size: 14,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      color: metaIconColor,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       recipe.isPublic ? l10n.publicBadge : l10n.privateBadge,
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: metaStyle,
                     ),
+                    if (origin != null) ...[
+                      const SizedBox(width: 12),
+                      Icon(
+                        Icons.place_outlined,
+                        size: 14,
+                        color: metaIconColor,
+                      ),
+                      const SizedBox(width: 2),
+                      Flexible(
+                        child: Text(
+                          origin.shortName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: metaStyle,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
                 RecipeCardTagsSlot(tags: recipe.tags),
